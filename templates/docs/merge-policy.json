@@ -1,0 +1,40 @@
+{
+  "stage": "block",
+  "maxChangedLines": 400,
+  "high": [
+    "**/auth/**",
+    "**/session*/**",
+    "**/payment*/**",
+    "**/billing/**",
+    "**/permission*/**",
+    "**/migrations/**",
+    "src/platform/env/**",
+    "docs/merge-policy.json",
+    ".github/**",
+    ".claude/**",
+    "eslint.config.mjs",
+    "tsconfig*.json",
+    ".dependency-cruiser.cjs",
+    "tools/eslint-rules/**",
+    "tools/no-slop/**",
+    "package.json",
+    "docs/deps.md",
+    ".npmrc",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "medium": [
+    "src/app/**",
+    "src/shared/**",
+    "src/platform/**",
+    "tools/**",
+    "docs/decisions/**",
+    "package-lock.json"
+  ],
+  "low": [
+    "src/features/**",
+    "docs/feature-map.md",
+    "docs/incidents/**",
+    "e2e/**"
+  ]
+}

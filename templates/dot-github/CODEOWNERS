@@ -1,0 +1,16 @@
+# Replace OWNER with a GitHub user or team. Enable "Require review from Code Owners" on main.
+/.github/ OWNER
+/.claude/ OWNER
+/docs/merge-policy.json OWNER
+/docs/deps.md OWNER
+/package.json OWNER
+/.npmrc OWNER
+/eslint.config.mjs OWNER
+/tsconfig*.json OWNER
+/.dependency-cruiser.cjs OWNER
+/tools/no-slop/ OWNER
+/tools/eslint-rules/ OWNER
+/AGENTS.md OWNER
+/CLAUDE.md OWNER
+**/auth/ OWNER
+**/migrations/ OWNER

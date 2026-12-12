@@ -1,0 +1,19 @@
+# tools/
+
+Project CLIs that agents reuse. Before writing a new one, extend an existing tool if it fits.
+
+Rules: one folder per tool; a CLI with `--help`, a README and a `*.test.mjs` (`npm run test:tools`); exit codes 0 ok, 1 problems found, 2 run error; stdlib or `docs/deps.md` packages only.
+
+| Tool | What it does |
+| --- | --- |
+| `no-slop/new-feature.mjs` | feature folder + feature-map row |
+| `no-slop/check-deps.mjs` | package.json vs docs/deps.md (verify) |
+| `no-slop/check-tests.mjs` | deleted, weakened or skipped tests (verify) |
+| `no-slop/check-feature-map.mjs` | src/features vs docs/feature-map.md (verify) |
+| `no-slop/stop-verify.mjs` | Claude Code Stop hook: verify:fast |
+| `no-slop/check-risk.mjs` | low/medium/high from docs/merge-policy.json |
+| `no-slop/merge-gate.mjs` | CI merge decision from evidence + risk + stage |
+| `no-slop/check-overlap.mjs` | open PRs touching the same files |
+| `no-slop/check-drift.mjs` | near-limit files and duplicate blocks (maintenance) |
+| `eslint-rules/` | project lint rules, each with a test |
+| `app-driver/` | not created yet: start the app, open screens, run flows, screenshot, console errors, `--url` |

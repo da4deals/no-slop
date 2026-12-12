@@ -1,0 +1,117 @@
+import { readdirSync, statSync, readFileSync, existsSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { execFileSync } from "node:child_process";
+
+export const IGNORED_DIRS = new Set([
+  "node_modules", ".git", ".DS_Store", "dist", "build", "coverage", ".next", ".turbo", "target", ".venv", "venv", "__pycache__",
+]);
+
+export function* walk(dir, root = dir) {
+  for (const name of readdirSync(dir)) {
+    if (IGNORED_DIRS.has(name)) continue;
+    const full = join(dir, name);
+    const st = statSync(full);
+    if (st.isDirectory()) yield* walk(full, root);
+    else if (st.isFile()) yield relative(root, full).split(sep).join("/");
+  }
+}
+
+export function git(args, cwd) {
+  try {
+    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+}
+
+export function readText(path) {
+  return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+export function parseArgs(argv, valueFlags = []) {
+  const positional = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith("--")) {
+      const key = a.slice(2);
+      if (valueFlags.includes(key)) flags[key] = argv[++i];
+      else flags[key] = true;
+    } else positional.push(a);
+  }
+  return { positional, flags };
+}
+
+export function handleHelp(flags, text) {
+  if (flags.help || flags.h) {
+    console.log(text.trim());
+    process.exit(0);
+  }
+}
+
+export const TEST_FILE = /(\.(test|spec)\.[cm]?[jt]sx?$)|(^|\/)test_[^/]*\.py$|(_test\.(py|go)$)/;
+
+export function findBase(root, baseFlag) {
+  const candidates = baseFlag ? [baseFlag] : ["main", "master", "origin/main", "origin/master"];
+  const base = candidates.find((b) => git(["rev-parse", "--verify", "--quiet", b], root) !== null);
+  if (!base) return { error: `base branch not found (${candidates.join(", ")})` };
+  const mergeBase = git(["merge-base", base, "HEAD"], root)?.trim();
+  if (!mergeBase) return { error: "no merge-base with the base branch" };
+  return { base, mergeBase };
+}
+
+export function changedFiles(root, mergeBase) {
+  const changed = new Map();
+  for (const line of (git(["diff", "--name-status", "-M", mergeBase], root) ?? "").split("\n")) {
+    const parts = line.split("\t");
+    if (parts.length < 2) continue;
+    const status = parts[0][0];
+    if (status === "R") changed.set(parts[2], { status: "R", old: parts[1] });
+    else changed.set(parts[1], { status, old: parts[1] });
+  }
+  for (const f of (git(["ls-files", "--others", "--exclude-standard"], root) ?? "").split("\n").filter(Boolean)) {
+    changed.set(f, { status: "A", old: f });
+  }
+  return changed;
+}
+
+export function globToRegExp(glob) {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === "*" && glob[i + 1] === "*") {
+      re += glob[i + 2] === "/" ? "(?:.*/)?" : ".*";
+      i += glob[i + 2] === "/" ? 2 : 1;
+    } else if (c === "*") re += "[^/]*";
+    else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+
+export const matchesAny = (file, globs) => globs.some((g) => globToRegExp(g).test(file));
+
+export const ARTIFACT_KEYS = ["criteria", "ran", "files", "tests added", "tests changed", "deps", "new checks", "unverified"];
+
+export function parseArtifacts(text) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const start = lines.findIndex((l) => /^\s*(#+\s*)?Artifacts\s*$/.test(l));
+  if (start === -1) return { error: "no Artifacts block" };
+  const fields = {};
+  let current = null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*#/.test(line) || /^```/.test(line.trim())) break;
+    const top = line.match(/^- ([a-z ]+):\s*(.*)$/);
+    if (top && ARTIFACT_KEYS.includes(top[1])) {
+      current = top[1];
+      fields[current] = top[2].trim() ? [top[2].trim()] : [];
+      continue;
+    }
+    const sub = line.match(/^\s+- (.+)$/);
+    if (sub && current) fields[current].push(sub[1].trim());
+  }
+  const missing = ARTIFACT_KEYS.filter((k) => !(k in fields));
+  return missing.length ? { error: `missing fields: ${missing.join(", ")}`, fields } : { fields };
+}
+
+export const isNone = (values) => values.length === 0 || (values.length === 1 && /^none$/i.test(values[0]));

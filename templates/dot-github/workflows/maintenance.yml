@@ -1,0 +1,35 @@
+name: maintenance
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: scan
+        run: |
+          set +e
+          section() { echo "## $1"; shift; "$@" > /tmp/out.txt 2>&1; code=$?; tail -40 /tmp/out.txt; echo "exit $code"; }
+          { section verify:fast npm run verify:fast --silent
+            section "npm audit" npm audit --audit-level=high
+            section drift node tools/no-slop/check-drift.mjs; } > /tmp/report.md
+          if grep -q '^exit [1-9]' /tmp/report.md; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+      - name: open or update maintenance issue
+        if: steps.scan.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create maintenance --force >/dev/null
+          n=$(gh issue list --label maintenance --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body-file /tmp/report.md
+          else gh issue create --title "maintenance: findings $(date -u +%F)" --label maintenance --body-file /tmp/report.md; fi

@@ -1,0 +1,19 @@
+{
+  "//": "Merge into package.json scripts. gitleaks is installed separately (brew install gitleaks). test:tools needs Node 21+.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0",
+    "format:check": "prettier --check .",
+    "boundaries": "depcruise src --config .dependency-cruiser.cjs",
+    "check:deps": "node tools/no-slop/check-deps.mjs",
+    "check:tests": "node tools/no-slop/check-tests.mjs",
+    "check:feature-map": "node tools/no-slop/check-feature-map.mjs",
+    "test:tools": "node --test \"tools/**/*.test.mjs\"",
+    "test": "vitest run --passWithNoTests",
+    "build": "vite build",
+    "e2e": "playwright test --grep @smoke --pass-with-no-tests",
+    "security": "npm audit --audit-level=high && gitleaks detect --no-banner",
+    "verify:fast": "npm run typecheck && npm run lint && npm run boundaries && npm run check:deps && npm run check:tests && npm run check:feature-map && npm run test:tools && npm run test",
+    "verify": "npm run verify:fast && npm run format:check && npm run build && npm run e2e && npm run security"
+  }
+}

@@ -1,0 +1,23 @@
+# post-deploy (loop 2)
+
+Load when: deploying, verifying a deploy, adding a feature flag, or handling a production bug, alert or outage.
+
+## Gate (all must hold before an agent acts on production)
+- [ ] `src/platform/logger` emits structured JSON logs with `feature` and `flow` fields named as in `docs/feature-map.md`
+- [ ] `src/platform/flags` wraps feature flags; every flag has an owner and a removal date in the feature's `FEATURE.md`
+- [ ] `tools/app-driver` accepts `--url` to run the `@smoke` flows against a deployed environment
+- [ ] the human has written the allowed production actions into `docs/decisions/` (default: flag-off only)
+
+If any item fails, report the failing items and act only on what holds.
+
+## After every deploy
+1. Run the `@smoke` flows against the deployed URL with app-driver. Save screenshots and console errors.
+2. Read the logs and error metrics for the features the deploy touched, from deploy time onward. Compare them with the same window before the deploy.
+3. If both are clean, report it with evidence. If either regressed, follow Incident.
+
+## Incident
+1. Contain: if the change is behind a flag and flag-off is approved, turn the flag off and report it. Anything else (rollback, data fix) goes to the human with evidence.
+2. Reproduce: write a failing test or app-driver flow that shows the bug.
+3. Fix it in a `fix` PR that includes the regression test.
+4. Lock it in: open a check change so this class of bug cannot recur. If it is not machine-checkable, say why.
+5. Record it: copy `docs/incidents/000-template.md` to the next free number and fill in every field.
