@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { appendFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { parseArgs, handleHelp, findBase, readText, parseArtifacts, isNone } from "./lib.mjs";
+import { join, resolve } from "node:path";
+import { parseArgs, handleHelp, findBase, readText, git, parseArtifacts, isNone } from "./lib.mjs";
 import { loadPolicy, assessRisk } from "./risk.mjs";
 
 const HELP = `
@@ -11,9 +11,10 @@ Decides from evidence, not from "tests ran". Reads the Artifacts block in the PR
 the risk (see check-risk.mjs) and "stage" in docs/merge-policy.json as of the merge-base (block | approve | merge).
   blocked      - verify failed; Artifacts block missing or incomplete; no criteria;
                  a criterion without a proof ("ACn <criterion> -> <proof>");
-                 a template placeholder left in; nothing under "ran"
+                 a template placeholder left in; nothing under "ran";
+                 a "planRequired" path changed with "plan: none"; plan file missing
   human-review - risk medium/high; stage "block"; unverified, tests changed, deps or
-                 new checks not "none"
+                 new checks not "none"; the plan file is new in this PR
   auto-approve - risk low, evidence clean, stage "approve"
   auto-merge   - risk low, evidence clean, stage "merge"
 Writes decision=... and risk=... to $GITHUB_OUTPUT when set.
@@ -41,10 +42,20 @@ try {
   console.error(`merge-gate: docs/merge-policy.json at the merge-base is invalid JSON: ${e.message}`);
   process.exit(2);
 }
-const { risk, reasons: riskReasons } = assessRisk(root, found.mergeBase, policy);
+const { risk, reasons: riskReasons, planFiles, added, deleted } = assessRisk(root, found.mergeBase, policy);
 
 const blocked = [];
 const human = [];
+
+function checkPlan(plan) {
+  if (isNone(plan)) {
+    if (planFiles.length) blocked.push(`plan required for ${planFiles.join(", ")}: write docs/decisions/NNN-x.md (Status: proposed) and get it approved before code`);
+    return;
+  }
+  const path = plan[0].split(/\s/)[0];
+  if (readText(join(root, path)) === null) blocked.push(`plan: ${path} not found`);
+  else if (git(["cat-file", "-e", `${found.mergeBase}:${path}`], root) === null) human.push(`plan: ${path} is new in this PR; the human approves the plan with the code`);
+}
 if (flags.verify !== "passed") blocked.push("verify failed");
 const { fields, error } = parseArtifacts(body);
 if (error) blocked.push(`Artifacts: ${error}`);
@@ -57,6 +68,7 @@ if (fields) {
     else if (!proof || /^(none|unverified|tbd|-)$/i.test(proof)) blocked.push(`criterion without proof: ${c}`);
   }
   if (isNone(fields.ran ?? [])) blocked.push("ran: nothing listed");
+  checkPlan(fields.plan ?? []);
   for (const key of ["unverified", "tests changed", "deps", "new checks"]) {
     if (key in fields && !isNone(fields[key])) human.push(`${key}: ${fields[key].join("; ")}`);
   }
@@ -73,9 +85,9 @@ const decision = blocked.length
       : "auto-approve";
 
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `decision=${decision}\nrisk=${risk}\n`);
-if (flags.json) console.log(JSON.stringify({ decision, risk, blocked, human }, null, 2));
+if (flags.json) console.log(JSON.stringify({ decision, risk, added, deleted, blocked, human }, null, 2));
 else {
-  console.log(`decision: ${decision} (risk ${risk}, stage ${policy.stage})`);
+  console.log(`decision: ${decision} (risk ${risk}, stage ${policy.stage}, +${added} -${deleted} lines)`);
   for (const r of [...blocked, ...human]) console.log(`  - ${r}`);
 }
 process.exit(decision === "blocked" ? 1 : 0);

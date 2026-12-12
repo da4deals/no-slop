@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { join, resolve } from "node:path";
 import { existsSync } from "node:fs";
-import { walk, readText, parseArgs, handleHelp } from "./lib.mjs";
+import { walk, readText, parseArgs, handleHelp, findDuplicates, SOURCE } from "./lib.mjs";
 
 const HELP = `
 Usage: node check-drift.mjs [project-path] [--dir src] [--max-lines 300] [--ratio 0.8] [--window 8] [--json]
@@ -24,41 +24,19 @@ if (!existsSync(dir)) {
   process.exit(2);
 }
 
-const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
-const TRIVIAL = /^[\s{}()[\];,]*$|^(import|export \{|\} from)\b/;
 const large = [];
-const seen = new Map();
-const dupes = new Map();
-
 for (const rel of walk(dir)) {
   if (!SOURCE.test(rel)) continue;
-  const file = `${flags.dir ?? "src"}/${rel}`;
-  const lines = (readText(join(dir, rel)) ?? "").split("\n");
-  const nonBlank = lines.filter((l) => l.trim()).length;
-  if (nonBlank >= ratio * maxLines) large.push({ file, lines: nonBlank });
-  const code = lines.map((l, i) => ({ text: l.trim().replace(/\s+/g, " "), line: i + 1 })).filter((l) => !TRIVIAL.test(l.text));
-  let lastEnd = -1;
-  for (let i = 0; i + windowSize <= code.length; i++) {
-    const key = code.slice(i, i + windowSize).map((l) => l.text).join("\n");
-    const here = { file, line: code[i].line };
-    const first = seen.get(key);
-    if (!first) {
-      seen.set(key, here);
-      continue;
-    }
-    if (first.file === file && code[i].line <= lastEnd) continue;
-    const pair = `${first.file}:${first.line} <-> ${file}:${here.line}`;
-    const pairKey = `${first.file}|${file}`;
-    if (!dupes.has(pairKey)) dupes.set(pairKey, pair);
-    lastEnd = code[i + windowSize - 1].line;
-  }
+  const nonBlank = (readText(join(dir, rel)) ?? "").split("\n").filter((l) => l.trim()).length;
+  if (nonBlank >= ratio * maxLines) large.push({ file: `${flags.dir ?? "src"}/${rel}`, lines: nonBlank });
 }
+const duplicates = findDuplicates(root, flags.dir ?? "src", windowSize);
 
-const result = { large, duplicates: [...dupes.values()] };
+const result = { large, duplicates };
 if (flags.json) console.log(JSON.stringify(result, null, 2));
-else if (large.length || dupes.size) {
+else if (large.length || duplicates.length) {
   console.log("check-drift: drift found");
   for (const l of large) console.log(`  x ${l.file}: ${l.lines} lines (limit ${maxLines}) - split before it hits the limit`);
   for (const d of result.duplicates) console.log(`  x duplicate ${windowSize}+ lines: ${d} - extract, or move to shared/ if 2+ features use it`);
 } else console.log("check-drift: ok");
-process.exit(large.length || dupes.size ? 1 : 0);
+process.exit(large.length || duplicates.length ? 1 : 0);

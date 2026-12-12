@@ -7,6 +7,7 @@ export const DEFAULT_POLICY = {
   high: [],
   medium: [],
   low: ["src/features/**"],
+  planRequired: [],
 };
 
 const LOCKFILES = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json)$/;
@@ -19,18 +20,20 @@ export function loadPolicy(root, baseRef) {
 }
 
 function changedLines(root, mergeBase, changed) {
-  let total = 0;
+  let added = 0;
+  let deleted = 0;
   for (const line of (git(["diff", "--numstat", mergeBase], root) ?? "").split("\n")) {
     const [add, del, file] = line.split("\t");
     if (!file || LOCKFILES.test(file) || add === "-") continue;
-    total += Number(add) + Number(del);
+    added += Number(add);
+    deleted += Number(del);
   }
   for (const [file, { status }] of changed) {
     if (status !== "A" || LOCKFILES.test(file)) continue;
     if (git(["ls-files", "--error-unmatch", file], root) !== null) continue;
-    total += (readText(join(root, file)) ?? "").split("\n").length;
+    added += (readText(join(root, file)) ?? "").split("\n").length;
   }
-  return total;
+  return { added, deleted };
 }
 
 function removedAssertions(root, mergeBase, file) {
@@ -54,8 +57,10 @@ export function assessRisk(root, mergeBase, policy) {
     if (status === "D" && TEST_FILE.test(file)) reasons.high.push(`${file}: test file deleted`);
   }
   if (features.size > 1) reasons.medium.push(`touches ${features.size} features: ${[...features].join(", ")}`);
-  const lines = changedLines(root, mergeBase, changed);
+  const { added, deleted } = changedLines(root, mergeBase, changed);
+  const lines = added + deleted;
   if (lines > policy.maxChangedLines) reasons.medium.push(`${lines} changed lines > ${policy.maxChangedLines}`);
   const risk = reasons.high.length ? "high" : reasons.medium.length ? "medium" : "low";
-  return { risk, reasons: [...reasons.high, ...reasons.medium], files: [...changed.keys()], changedLines: lines };
+  const planFiles = [...changed.keys()].filter((f) => matchesAny(f, policy.planRequired));
+  return { risk, reasons: [...reasons.high, ...reasons.medium], files: [...changed.keys()], changedLines: lines, added, deleted, planFiles };
 }

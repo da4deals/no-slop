@@ -1,15 +1,21 @@
 # NNN. Decision title
 
-Date: YYYY-MM-DD · Status: accepted | superseded by NNN
+Date: YYYY-MM-DD · Status: proposed | accepted | superseded by NNN
 
 ## Context
-The problem and its constraints.
+The problem, its constraints, and why it is costly to change later.
+
+## Options
+| Option | Cost to change later | Why / why not |
+| --- | --- | --- |
+| A | | |
+| B | | |
 
 ## Decision
 What was chosen, in one or two paragraphs.
 
-## Alternatives
-- Option — why not.
+## Visual
+A table, a mermaid diagram, or a link to an HTML mockup in `docs/decisions/NNN/` that the human can check at a glance.
 
 ## Consequences
 What gets easier, what gets harder, what to check later.

@@ -14,6 +14,7 @@ Rules: one folder per tool; a CLI with `--help`, a README and a `*.test.mjs` (`n
 | `no-slop/check-risk.mjs` | low/medium/high from docs/merge-policy.json |
 | `no-slop/merge-gate.mjs` | CI merge decision from evidence + risk + stage |
 | `no-slop/check-overlap.mjs` | open PRs touching the same files |
+| `no-slop/check-quality.mjs` | quality ratchet vs docs/quality-baseline.json (verify); `--list`, `--write` |
 | `no-slop/check-drift.mjs` | near-limit files and duplicate blocks (maintenance) |
 | `eslint-rules/` | project lint rules, each with a test |
 | `app-driver/` | not created yet: start the app, open screens, run flows, screenshot, console errors, `--url` |

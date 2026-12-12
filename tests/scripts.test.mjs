@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -36,7 +36,7 @@ const run = (script, dir, ...args) => spawnSync("node", [join(scripts, script), 
 const risk = (dir) => JSON.parse(run("check-risk.mjs", dir, "--json").stdout).risk;
 
 const body = (criteria, extra = {}) => {
-  const f = { ran: "npm run verify → green", files: "none", "tests added": "none", "tests changed": "none", deps: "none", "new checks": "none", unverified: "none", ...extra };
+  const f = { plan: "none", ran: "npm run verify → green", files: "none", "tests added": "none", "tests changed": "none", deps: "none", "new checks": "none", unverified: "none", ...extra };
   return ["## Artifacts", "- criteria:", ...criteria.map((c) => `  - ${c}`), ...Object.entries(f).map(([k, v]) => `- ${k}: ${v}`)].join("\n");
 };
 
@@ -44,6 +44,7 @@ function gate(dir, text, verify = "passed") {
   const file = join(dir, "..", `${Math.random()}.md`);
   writeFileSync(file, text);
   const r = run("merge-gate.mjs", dir, "--body", file, "--verify", verify, "--json");
+  if (!r.stdout) throw new Error(r.stderr);
   return { code: r.status, ...JSON.parse(r.stdout) };
 }
 
@@ -135,4 +136,76 @@ test("merge-gate: a branch cannot loosen its own policy", () => {
   const r = gate(dir, body(["AC1 x → t"]));
   assert.equal(r.decision, "human-review");
   assert.equal(r.risk, "high");
+});
+
+test("check-risk reports added, deleted and plan-required files", () => {
+  const dir = repo({ "src/features/a/x.ts": "1\n2\n3\n" });
+  write(dir, { "src/features/a/x.ts": "1\n", "db/migrations/001.sql": "create table t (id int);\n" });
+  const out = JSON.parse(run("check-risk.mjs", dir, "--json").stdout);
+  assert.equal(out.deleted, 2);
+  assert.deepEqual(out.planFiles, ["db/migrations/001.sql"]);
+});
+
+test("merge-gate: plan-required change needs a plan; a new plan needs a human", () => {
+  const dir = repo({ "docs/decisions/001-db.md": "# 1. db\n" });
+  write(dir, { "src/platform/http/index.ts": "export const get = 1;\n" });
+  assert.match(gate(dir, body(["AC1 x → t"])).blocked.join(), /plan required/);
+  assert.match(gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/009-x.md" })).blocked.join(), /not found/);
+  const approved = gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/001-db.md" }));
+  assert.deepEqual(approved.blocked, []);
+  assert.ok(!approved.human.some((h) => h.startsWith("plan")));
+  write(dir, { "docs/decisions/002-http.md": "# 2. http\n" });
+  const fresh = gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/002-http.md" }));
+  assert.ok(fresh.human.some((h) => h.startsWith("plan")));
+});
+
+function qualityRepo(files) {
+  const dir = repo(files);
+  symlinkSync(join(scripts, "..", "node_modules"), join(dir, "node_modules"));
+  writeFileSync(join(dir, "package.json"), "{}\n");
+  return dir;
+}
+const quality = (dir, ...args) => run("check-quality.mjs", dir, ...args);
+const complexFn = (name) => `export function ${name}(a: number, b: number): number {
+  if (a > 1 && b > 1) return 1;
+  if (a < 0 || b < 0) return 2;
+  for (const x of [a, b]) if (x === 3) return x;
+  return a > b ? a : b;
+}
+`;
+
+test("check-quality: no baseline fails once code exists; --write creates it", () => {
+  const dir = qualityRepo({});
+  assert.equal(quality(dir).status, 0);
+  write(dir, { "src/features/a/index.ts": "export const used = 1;\n", "src/app/main.ts": "import { used } from '../features/a';\nexport const x = used;\n" });
+  assert.equal(quality(dir).status, 1);
+  assert.equal(quality(dir, "--write").status, 0);
+  assert.equal(quality(dir).status, 0);
+});
+
+test("check-quality: counts complex functions and unused exports, ignores tests", () => {
+  const dir = qualityRepo({});
+  write(dir, {
+    "src/features/a/model/calc.ts": complexFn("score") + "export const dead = 1;\n",
+    "src/features/a/index.ts": "export { score } from './model/calc';\n",
+    "src/app/main.ts": "import { score } from '../features/a';\nexport const s = score(1, 2);\n",
+    "src/features/a/a.test.ts": complexFn("helper"),
+  });
+  const out = JSON.parse(quality(dir, "--json").stdout);
+  assert.equal(out.metrics.complexFunctions, 1);
+  assert.deepEqual(out.details.unused.map((u) => u.name), ["dead"]);
+});
+
+test("check-quality: regression fails, deletion passes, a branch cannot loosen the baseline", () => {
+  const dir = qualityRepo({
+    "src/features/a/model/calc.ts": "export const dead = 1;\n",
+    "docs/quality-baseline.json": JSON.stringify({ complexFunctions: 0, longFunctions: 0, unusedExports: 1, duplicateBlocks: 0 }),
+  });
+  write(dir, { "src/features/a/model/more.ts": complexFn("score") });
+  assert.equal(quality(dir).status, 1);
+  write(dir, { "docs/quality-baseline.json": JSON.stringify({ complexFunctions: 5, longFunctions: 0, unusedExports: 5, duplicateBlocks: 0 }) });
+  assert.equal(quality(dir).status, 1);
+  assert.equal(quality(dir, "--write").status, 1);
+  write(dir, { "src/features/a/model/more.ts": "", "src/features/a/model/calc.ts": "" });
+  assert.equal(quality(dir).status, 0);
 });

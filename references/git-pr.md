@@ -10,7 +10,7 @@ Load when: committing, opening or updating a PR, answering review comments, or m
 ## Before opening
 1. `npm run verify` is green.
 2. `node tools/no-slop/check-overlap.mjs`. If it exits 1, name the overlapping PRs in the Purpose line and rebase once they merge.
-3. `node tools/no-slop/check-risk.mjs`. If the risk is higher than the task needs, split the PR.
+3. `node tools/no-slop/check-risk.mjs`. If the risk is higher than the task needs, split the PR. It also prints added, deleted and net lines: if net is positive, look for code to delete first. If it lists plan-required files, the PR needs `plan:` (SKILL.md → Plan).
 4. Fill in the body from `.github/pull_request_template.md`: Purpose plus the Artifacts block (SKILL.md format).
 
 ## Merge gate (CI: `.github/workflows/verify.yml`)
@@ -18,8 +18,8 @@ CI runs verify, then `merge-gate.mjs` taken from the base branch, using the base
 
 | Decision | When | What happens |
 | --- | --- | --- |
-| blocked | verify red, Artifacts block missing or incomplete, no criteria, a criterion without proof | CI fails. Fix the cause and push, or edit the body. |
-| human-review | risk medium or high; `stage` is `block`; a non-`none` value in `unverified`, `tests changed`, `deps` or `new checks` | labeled `risk:*`; wait for the human |
+| blocked | verify red, Artifacts block missing or incomplete, no criteria, a criterion without proof, a `planRequired` path changed with `plan: none`, plan file missing | CI fails. Fix the cause and push, or edit the body. |
+| human-review | risk medium or high; `stage` is `block`; a non-`none` value in `unverified`, `tests changed`, `deps` or `new checks`; the plan file is new in this PR (an approved plan merged earlier does not need this) | labeled `risk:*`; wait for the human |
 | auto-approve | risk low, evidence clean, `stage` is `approve` | CI approves; a human merges |
 | auto-merge | risk low, evidence clean, `stage` is `merge` | CI approves and enables squash automerge |
 

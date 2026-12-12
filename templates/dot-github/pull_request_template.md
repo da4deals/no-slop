@@ -4,6 +4,7 @@
 ## Artifacts
 - criteria:
   - AC1 <criterion> → <proof: test name, command output, screenshot path>
+- plan: none
 - ran:
 - files: none
 - tests added: none

@@ -12,6 +12,8 @@ Load when: adding, changing, removing or failing a test, or fixing a bug.
 | tool or lint rule in `tools/` | `*.test.mjs` (node:test) |
 | parser, algorithm, invariant | property-based test (`references/verification.md`) |
 
+Module mocking (`vi.mock`, `jest.mock`, `doMock`, `unstable_mockModule`) is a lint error. Pass dependencies in, or fake them behind their `src/platform/` wrapper.
+
 ## `check-tests` fails (compared with the merge-base of main) when
 - a test file is deleted
 - a changed test file has fewer tests

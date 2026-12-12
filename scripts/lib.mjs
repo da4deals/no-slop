@@ -91,7 +91,7 @@ export function globToRegExp(glob) {
 
 export const matchesAny = (file, globs) => globs.some((g) => globToRegExp(g).test(file));
 
-export const ARTIFACT_KEYS = ["criteria", "ran", "files", "tests added", "tests changed", "deps", "new checks", "unverified"];
+export const ARTIFACT_KEYS = ["criteria", "plan", "ran", "files", "tests added", "tests changed", "deps", "new checks", "unverified"];
 
 export function parseArtifacts(text) {
   const lines = text.replace(/\r/g, "").split("\n");
@@ -115,3 +115,35 @@ export function parseArtifacts(text) {
 }
 
 export const isNone = (values) => values.length === 0 || (values.length === 1 && /^none$/i.test(values[0]));
+
+export const SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
+const TRIVIAL = /^[\s{}()[\];,]*$|^(import|export \{|\} from)\b/;
+
+export function findDuplicates(root, dirRel, windowSize, include = () => true) {
+  const dir = join(root, dirRel);
+  if (!existsSync(dir)) return [];
+  const seen = new Map();
+  const pairs = new Map();
+  for (const rel of walk(dir)) {
+    if (!SOURCE.test(rel) || !include(rel)) continue;
+    const file = `${dirRel}/${rel}`;
+    const code = (readText(join(dir, rel)) ?? "")
+      .split("\n")
+      .map((l, i) => ({ text: l.trim().replace(/\s+/g, " "), line: i + 1 }))
+      .filter((l) => !TRIVIAL.test(l.text));
+    let lastEnd = -1;
+    for (let i = 0; i + windowSize <= code.length; i++) {
+      const key = code.slice(i, i + windowSize).map((l) => l.text).join("\n");
+      const first = seen.get(key);
+      if (!first) {
+        seen.set(key, { file, line: code[i].line });
+        continue;
+      }
+      if (first.file === file && code[i].line <= lastEnd) continue;
+      const pairKey = `${first.file}|${file}`;
+      if (!pairs.has(pairKey)) pairs.set(pairKey, `${first.file}:${first.line} <-> ${file}:${code[i].line}`);
+      lastEnd = code[i + windowSize - 1].line;
+    }
+  }
+  return [...pairs.values()];
+}

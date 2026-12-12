@@ -12,6 +12,7 @@ using docs/merge-policy.json as of the merge-base (a branch cannot loosen its ow
   medium - a file matches "medium" or no "low" glob, 2+ features touched,
            or changed lines (lockfiles excluded) exceed "maxChangedLines"
   low    - everything else
+Also prints added/deleted/net lines, and the files that match "planRequired".
 Exit: 0 - classified (any risk), 2 - run error.
 `;
 
@@ -36,6 +37,7 @@ const result = assessRisk(root, found.mergeBase, loaded.policy);
 if (flags.json) {
   console.log(JSON.stringify({ ...result, base: found.base, policy: loaded.source }, null, 2));
 } else {
-  console.log(`risk: ${result.risk} (base ${found.base}, ${result.files.length} files, ${result.changedLines} lines, policy ${loaded.source})`);
+  console.log(`risk: ${result.risk} (base ${found.base}, ${result.files.length} files, +${result.added} -${result.deleted} lines, net ${result.added - result.deleted}, policy ${loaded.source})`);
   for (const r of result.reasons) console.log(`  - ${r}`);
+  if (result.planFiles.length) console.log(`  plan required (Artifacts "plan:"): ${result.planFiles.join(", ")}`);
 }

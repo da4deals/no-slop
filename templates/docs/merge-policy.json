@@ -10,6 +10,7 @@
     "**/migrations/**",
     "src/platform/env/**",
     "docs/merge-policy.json",
+    "docs/quality-baseline.json",
     ".github/**",
     ".claude/**",
     "eslint.config.mjs",
@@ -36,5 +37,12 @@
     "docs/feature-map.md",
     "docs/incidents/**",
     "e2e/**"
+  ],
+  "planRequired": [
+    "**/migrations/**",
+    "**/*.sql",
+    "**/schema.*",
+    "**/*.schema.*",
+    "src/platform/*/index.*"
   ]
 }

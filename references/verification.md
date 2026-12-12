@@ -3,7 +3,7 @@
 Load when: proving a change works, or setting up verify.
 
 ## Commands
-- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:feature-map → test:tools → test. The Stop hook runs this.
+- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:feature-map → check:quality → test:tools → test. The Stop hook runs this.
 - `npm run verify`: verify:fast → format:check → build → e2e (`@smoke`) → security (npm audit high + gitleaks). Done requires this one.
 
 ## Proof per criterion

@@ -22,7 +22,8 @@ jobs:
           section() { echo "## $1"; shift; "$@" > /tmp/out.txt 2>&1; code=$?; tail -40 /tmp/out.txt; echo "exit $code"; }
           { section verify:fast npm run verify:fast --silent
             section "npm audit" npm audit --audit-level=high
-            section drift node tools/no-slop/check-drift.mjs; } > /tmp/report.md
+            section drift node tools/no-slop/check-drift.mjs
+            section quality node tools/no-slop/check-quality.mjs --list; } > /tmp/report.md
           if grep -q '^exit [1-9]' /tmp/report.md; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
       - name: open or update maintenance issue
         if: steps.scan.outputs.found == 'true'
