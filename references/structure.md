@@ -23,11 +23,11 @@ Load when: creating a file or folder, adding an import, or using a nuanced API.
 | app/ | features/*/index.ts, shared/, platform/ | feature internals |
 | features/X | own files, shared/, platform/ | other features, app/ |
 | shared/ | shared/, platform/ | features/, app/ |
-| platform/ | allowlisted packages | anything in src/ |
+| platform/ | platform/, allowlisted packages | features/, shared/, app/ |
 
 No circular imports.
 
-## Nuanced APIs (lint allows these only in platform/ and shared/)
+## Nuanced APIs (product code)
 | API | Wrapper location |
 | --- | --- |
 | fetch | platform/http |
@@ -37,10 +37,10 @@ No circular imports.
 | setTimeout, setInterval, requestAnimationFrame, requestIdleCallback | shared/. Never use a timer to fix a timing bug; find the cause |
 | useEffect, useLayoutEffect | a hook in shared/ |
 
-An API that is easy to misuse but is not listed here is handled as a check change: add the ban to `eslint.config.mjs`, write the wrapper, and migrate every call site.
+Use the wrapper for its specific responsibility. Shared code consumes platform APIs; it is not a second I/O layer. For a new wrapper API, show the repeated failure mode and obtain design approval first. An approved wrapper needs a contract test.
 
 ## Moves
 - Create features only with `new-feature`.
-- Move code into shared/ only when a second feature needs it.
-- Delete a feature by removing its folder, its wiring in app/ and its map row. If anything else has to change, a boundary was broken: fix that first.
-- Size limits (file 300 lines, function 50 lines, complexity 10, depth 3) are lint errors. Split the code to fit.
+- Except for the designated timer and effect wrappers, keep helpers local until two features need the same policy. Similar-looking code that should evolve independently stays separate.
+- Before removing a feature, get owner confirmation of the retired behavior, data disposition and tests affected (`testing.md`). Remove its folder, wiring and map row together; preserve tests for behavior that remains.
+- Size limits (file 300 lines, function 50 lines, complexity 10, depth 3) are lint errors. Remove redundant paths first. Extract a cohesive responsibility with a name that explains its role, not numbered helpers to satisfy a metric. If the limit forces a worse design, show the trade-off to the owner.

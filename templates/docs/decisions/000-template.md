@@ -2,6 +2,10 @@
 
 Date: YYYY-MM-DD · Status: proposed | accepted | superseded by NNN
 
+Scope: affected contracts and explicit exclusions
+
+Owner approval: pending (record who approved what, date and reference before implementation)
+
 ## Context
 The problem, its constraints, and why it is costly to change later.
 

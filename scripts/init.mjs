@@ -2,7 +2,7 @@
 import { mkdirSync, copyFileSync, existsSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { walk, parseArgs, handleHelp } from "./lib.mjs";
+import { walk, parseArgs, handleHelp, readText } from "./lib.mjs";
 
 const HELP = `
 Usage: node init.mjs [project-path]
@@ -13,6 +13,7 @@ Copies into the project (default: current directory):
   feature-template/      -> tools/no-slop/feature-template/
   src/{app,features,shared,platform}/
 Template names starting with "dot-" become ".". Existing files are never overwritten.
+If AGENTS.md differs from the portable constitution, init warns and leaves reconciliation to the owner.
 Exit: 0 - ok, 2 - error.
 `;
 
@@ -63,6 +64,10 @@ for (const p of created) console.log(`  + ${rel(p)}`);
 if (skipped.length) {
   console.log(`\nAlready present, left untouched (${skipped.length}):`);
   for (const p of skipped) console.log(`  = ${rel(p)}`);
+}
+const instructions = join(target, "AGENTS.md");
+if (skipped.includes(instructions) && (!statSync(instructions).isFile() || readText(instructions) !== readText(join(templates, "AGENTS.md")))) {
+  console.warn(`AGENTS.md differs from ${join(templates, "AGENTS.md")}. Preserved project instructions; review the constitution with the owner before adopting conflicting rules.`);
 }
 console.log(`
 Next: work through references/checklist.md in the no-slop skill, starting with Day 0.

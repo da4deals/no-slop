@@ -2,6 +2,13 @@
 module.exports = {
   forbidden: [
     {
+      name: "features-not-to-app",
+      comment: "Compose features in src/app/. Pass application dependencies into the feature instead.",
+      severity: "error",
+      from: { path: "^src/features/" },
+      to: { path: "^src/app/" },
+    },
+    {
       name: "no-cross-feature-imports",
       comment: "Features do not import each other. Compose them in src/app/ or move shared code to src/shared/.",
       severity: "error",

@@ -8,7 +8,7 @@ const HELP = `
 Usage: node new-feature.mjs <name> [project-path]
 
 <name> - kebab-case, e.g. invoice-list.
-Creates src/features/<name>/ (index.ts, FEATURE.md, test, ui/, model/, api/)
+Creates src/features/<name>/ (index.ts, FEATURE.md, ui/, model/, api/)
 and appends a row to docs/feature-map.md. Exit: 0 - ok, 2 - error.
 `;
 
@@ -50,3 +50,4 @@ if (existsSync(map)) {
 } else {
   console.log("! docs/feature-map.md not found - add the feature to the map manually");
 }
+console.log(`Next: complete FEATURE.md, get owner approval, then write ${name}.test.ts and observe the first behavioral failure.`);

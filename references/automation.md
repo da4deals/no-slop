@@ -18,6 +18,6 @@ Only the human changes `stage` in `docs/merge-policy.json`. Your job is to repor
 ## Unattended agents (after `merge`)
 1. Scheduled `/no-slop maintain` (`references/maintenance.md`).
 2. Release fuzzing: an agent drives every feature-map flow on the new build and opens one remediation PR per bug, each with a regression test.
-3. Raise the number of parallel agents only while the revert rate stays ≤ 5%. If it rises, lower `stage` and fix the environment.
+3. Raise the number of parallel agents only while the revert rate stays ≤ 5%. If it exceeds that limit, stop expanding, ask the owner to lower `stage` and investigate the cause.
 
 Report each gate as a checklist with the evidence. If any item fails, do not build that stage.

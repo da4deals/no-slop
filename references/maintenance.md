@@ -10,18 +10,18 @@ This loop catches what a PR cannot see: a rule added after code merged, a securi
 ## `/no-slop maintain` (agent; scheduled or on demand)
 1. On an up-to-date `main`, run `npm run verify`, `npm audit --audit-level=high`, `node tools/no-slop/check-drift.mjs`, `node tools/no-slop/check-quality.mjs --list`, and `/no-slop audit`. Read the open `maintenance` issue.
 2. Rank the findings: security, then red verify, then copyable bad patterns, then dead code, then drift.
-3. Open one remediation PR per finding (purpose `remediation`), with criteria such as "AC1 npm audit reports no high advisories → npm audit output":
+3. Separate failing checks from advisory findings. For each justified change, state the concrete defect or maintenance cost and open a focused remediation PR once required decisions are resolved. For an advisory with no useful change, record why in the issue. Do not edit code to reduce a metric alone.
 
    | Finding | Fix |
    | --- | --- |
-   | vulnerable package | upgrade within the same major in its own `deps` PR. A major upgrade or a replacement needs a proposal (`dependencies.md`) |
-   | file near the size limit | split by responsibility; behavior unchanged; tests unchanged |
-   | duplicate block | extract within the feature; move to shared/ only if 2+ features use it |
-   | rule violation on main | fix the cause; if the rule is new, every occurrence goes in one PR |
+   | vulnerable package | propose removal, upgrade or replacement to the owner (`dependencies.md`); an approved upgrade gets its own `deps` PR |
+   | file near the size limit | check for unrelated responsibilities; proximity alone does not require a split |
+   | duplicate block | share only a common responsibility (`structure.md` → Moves); escalate a blocking false positive rather than forcing an abstraction |
+   | rule violation on main | fix the cause; coordinate broad migrations before enabling a new rule (`enforcement.md`) |
    | unused export | delete it, and whatever only it used |
-   | complex or long function | split it; behavior unchanged; tests unchanged |
-   | recurring pattern | check change |
+   | complex or long function | remove redundant decisions first; extract cohesive responsibilities under passing characterization tests |
+   | recurring pattern | choose proportionate prevention (`enforcement.md` → Correction) |
 4. After remediation PRs merge, `check-quality` reports improvements: run `check-quality.mjs --write` and open a check change that lowers `docs/quality-baseline.json`. The baseline only goes down.
-5. Comment on the `maintenance` issue with the PR links. Close it once every finding has a PR or a human decision.
+5. Comment on the `maintenance` issue with PR links and advisory dispositions. Keep it open for outstanding failures or owner decisions.
 
 At most 5 remediation PRs open at a time. Never mix a remediation with a feature.

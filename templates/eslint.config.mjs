@@ -6,6 +6,7 @@ const timerFix = "A timer used as a timing fix hides an architecture clash. Find
 const noEffect = "useEffect is banned in product code. Use a hook from src/shared/ or propose a new one.";
 const noMock = "Module mocking ties tests to file layout and hides the real seam. Pass the dependency in, or fake it behind its src/platform/ wrapper.";
 const parseAtBoundary = "Untyped values are parsed into typed values in src/platform/. Use the parsed type here.";
+const languageOptions = { parser: tseslint.parser, parserOptions: { tsconfigRootDir: import.meta.dirname } };
 
 const restrictedSyntax = [
   { selector: "CallExpression[callee.object.name=/^(it|test|describe)$/][callee.property.name=/^(skip|only|todo)$/]", message: skipTests },
@@ -22,24 +23,46 @@ const untypedOutsidePlatform = [
   { selector: "TSIndexSignature > TSTypeAnnotation > :matches(TSUnknownKeyword, TSAnyKeyword, TSObjectKeyword)", message: parseAtBoundary },
 ];
 
-const nuancedGlobals = [
+const ioGlobals = [
   { name: "fetch", message: "Network access only through src/platform/http." },
   { name: "localStorage", message: "Storage only through src/platform/storage." },
   { name: "sessionStorage", message: "Storage only through src/platform/storage." },
+];
+const timers = [
   { name: "setTimeout", message: timerFix },
   { name: "setInterval", message: "Use the wrapper in src/shared/." },
   { name: "requestAnimationFrame", message: timerFix },
   { name: "requestIdleCallback", message: timerFix },
 ];
 
+function globalProperties(globals) {
+  return globals.flatMap(({ name, message }) => ["window", "globalThis"].map((object) => ({ object, property: name, message })));
+}
+
+const ioProperties = [
+  ...globalProperties(ioGlobals),
+  { object: "process", property: "env", message: "Env only through src/platform/env (it validates)." },
+  { object: "Reflect", property: "get", message: parseAtBoundary },
+  { object: "Reflect", property: "apply", message: "Call the typed function directly." },
+];
+const schedulingProperties = [
+  ...globalProperties(timers),
+  { object: "React", property: "useEffect", message: noEffect },
+  { object: "React", property: "useLayoutEffect", message: noEffect },
+];
+
 export default tseslint.config(
   { ignores: ["dist/**", "build/**", "coverage/**", "node_modules/**", "tools/**", "*.config.*", ".dependency-cruiser.cjs"] },
   { linterOptions: { noInlineConfig: true } },
   {
-    files: ["src/**/*.{ts,tsx}"],
+    files: ["src/**/*.{ts,tsx,mts,cts}"],
     extends: [...tseslint.configs.strictTypeChecked],
-    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
-    plugins: { "no-slop": noSlop },
+    languageOptions: { parserOptions: { projectService: true } },
+  },
+  {
+    files: ["src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    languageOptions,
+    plugins: { "no-slop": noSlop, "@typescript-eslint": tseslint.plugin },
     rules: {
       "no-slop/no-comments": "error",
       "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": true, "ts-ignore": true, "ts-nocheck": true }],
@@ -52,29 +75,38 @@ export default tseslint.config(
       "max-lines-per-function": ["error", { max: 50, skipBlankLines: true }],
       "no-restricted-syntax": ["error", ...restrictedSyntax, ...untypedOutsidePlatform],
       "@typescript-eslint/consistent-type-assertions": ["error", { assertionStyle: "never" }],
-      "no-restricted-globals": ["error", ...nuancedGlobals],
-      "no-restricted-properties": ["error",
-        { object: "process", property: "env", message: "Env only through src/platform/env (it validates)." },
-        { object: "window", property: "setTimeout", message: timerFix },
-        { object: "React", property: "useEffect", message: noEffect },
-        { object: "Reflect", property: "get", message: parseAtBoundary },
-        { object: "Reflect", property: "apply", message: "Call the typed function directly." },
-      ],
+      "no-restricted-globals": ["error", ...ioGlobals, ...timers],
+      "no-restricted-properties": ["error", ...ioProperties, ...schedulingProperties],
       "no-restricted-imports": ["error", {
         paths: [{ name: "react", importNames: ["useEffect", "useLayoutEffect"], message: noEffect }],
       }],
     },
   },
   {
-    files: ["src/platform/**", "src/shared/**"],
-    rules: { "no-restricted-globals": "off", "no-restricted-properties": "off", "no-restricted-imports": "off", "no-console": "off" },
+    files: ["src/shared/**"],
+    rules: {
+      "no-restricted-globals": ["error", ...ioGlobals],
+      "no-restricted-properties": ["error", ...ioProperties],
+      "no-restricted-imports": "off",
+    },
   },
   {
     files: ["src/platform/**"],
-    rules: { "no-restricted-syntax": ["error", ...restrictedSyntax], "@typescript-eslint/consistent-type-assertions": "off" },
+    rules: {
+      "no-restricted-globals": ["error", ...timers],
+      "no-restricted-properties": ["error", ...schedulingProperties],
+      "no-console": "off",
+      "no-restricted-syntax": ["error", ...restrictedSyntax],
+      "@typescript-eslint/consistent-type-assertions": "off",
+    },
   },
   {
     files: ["src/**/*.test.*", "src/**/*.spec.*"],
     rules: { "max-lines-per-function": "off", "no-restricted-globals": "off", "@typescript-eslint/consistent-type-assertions": "off" },
+  },
+  {
+    files: ["e2e/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"],
+    languageOptions,
+    rules: { "no-restricted-syntax": ["error", ...restrictedSyntax] },
   },
 );

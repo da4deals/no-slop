@@ -3,6 +3,7 @@
 Load when: after `init`, or when asked what setup is missing. Check each item against the repo and report the open ones.
 
 ## Day 0: environment
+- [ ] `AGENTS.md` includes the engineering constitution. If `init` preserved different project instructions, compare them with `templates/AGENTS.md` and resolve conflicts with the owner; never overwrite local policy.
 - [ ] git repo with a committed `main` (check-tests needs a base)
 - [ ] `package.json` scripts merged from `templates/package.scripts.json`
 - [ ] packages in `docs/deps.md` installed with `--save-exact`; `typescript` inside the `typescript-eslint` peer range (`npm view typescript-eslint peerDependencies`); lockfile committed; `.npmrc` present
@@ -19,13 +20,13 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 
 ## Day 1: verification
 - [ ] `docs/feature-map.md` lists screens and flows
-- [ ] first feature created via `new-feature`
+- [ ] first feature created via `new-feature`, contract agreed, first behavior demonstrated by a failing then passing test
 - [ ] `node tools/no-slop/check-quality.mjs --write` run once code exists; `docs/quality-baseline.json` committed with the human's approval
 - [ ] `tools/app-driver` built to the spec in `tooling.md`, with its test
 - [ ] first `@smoke` e2e test
 
 ## Ongoing
-- [ ] every correction became a check change
+- [ ] corrections have proportionate prevention (`enforcement.md` → Correction)
 - [ ] maintenance issue handled weekly (`maintenance.md`)
-- [ ] every incident has a `docs/incidents/` record, a regression test and a check change
+- [ ] every incident has a `docs/incidents/` record, a regression test and a prevention decision
 - [ ] `automation.md` gates reviewed monthly

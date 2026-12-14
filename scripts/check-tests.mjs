@@ -8,7 +8,7 @@ Usage: node check-tests.mjs [project-path] [--base main]
 Compares the working tree (including uncommitted changes) with the merge-base
 of --base (default: main, then master). Fails if:
   - a test file was deleted
-  - the number of tests (it/test/def test_) in changed test files went down
+  - the number of tests (it/test/def test_) in any changed test file went down
   - skip/only/xit/xdescribe/test.todo/@pytest.mark.skip was added
 Exit: 0 - ok, 1 - violations (needs human review), 2 - not a git repo / no base.
 `;
@@ -33,8 +33,6 @@ const countTests = (text) =>
 const SKIP = /\b(it|test|describe)\.(skip|only|todo)\b|\b(xit|xdescribe|fit|fdescribe)\s*\(|@pytest\.mark\.(skip|xfail)/;
 
 const problems = [];
-let before = 0;
-let after = 0;
 
 const changed = changedFiles(root, mergeBase);
 
@@ -44,15 +42,16 @@ for (const [file, { status, old }] of changed) {
   const curr = status === "D" ? "" : readText(join(root, file)) ?? "";
   if (status === "D") problems.push(`test file deleted: ${old}`);
   if (status === "R" && !TEST_FILE.test(file)) problems.push(`test file renamed to a non-test file: ${old} -> ${file}`);
-  before += countTests(prev);
-  after += countTests(curr);
+  const before = countTests(prev);
+  const after = countTests(curr);
+  if (status !== "D" && TEST_FILE.test(file) && after < before) {
+    problems.push(`fewer tests in ${file}: ${before} -> ${after}`);
+  }
   const prevLines = new Set(prev.split("\n"));
   curr.split("\n").forEach((line, i) => {
     if (SKIP.test(line) && !prevLines.has(line)) problems.push(`skip/only added: ${file}:${i + 1}: ${line.trim()}`);
   });
 }
-
-if (after < before) problems.push(`fewer tests in changed files: ${before} -> ${after}`);
 
 if (problems.length) {
   console.log(`check-tests (base ${base}): ${problems.length} violation(s) - needs human review:`);
@@ -60,4 +59,4 @@ if (problems.length) {
   console.log("\nIf a test really is wrong, show an artifact proving the new expectation in the PR.");
   process.exit(1);
 }
-console.log(`check-tests (base ${base}): ok (tests in changed files: ${before} -> ${after})`);
+console.log(`check-tests (base ${base}): ok`);

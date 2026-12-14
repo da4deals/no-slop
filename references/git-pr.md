@@ -4,14 +4,19 @@ Load when: committing, opening or updating a PR, answering review comments, or m
 
 ## Shape
 - One PR has one purpose: feature, fix, refactor, check change, tool, deps, or remediation.
-- Keep it low risk: one feature, ≤ `maxChangedLines` (400) changed lines excluding lockfiles. Split anything bigger into stacked PRs.
+- Aim for one feature and ≤ `maxChangedLines` (400) changed lines excluding lockfiles. These are review thresholds, not permission to split an atomic change into broken intermediate states. Split independent work; explain inseparable cross-feature migrations to the reviewer.
 - Branch `<type>/<feature>-<short>`, using a Conventional Commits type (`feat`, `fix`, `refactor`, `test`, `chore`, `build`, `ci`, `docs`).
 
 ## Before opening
 1. `npm run verify` is green.
 2. `node tools/no-slop/check-overlap.mjs`. If it exits 1, name the overlapping PRs in the Purpose line and rebase once they merge.
-3. `node tools/no-slop/check-risk.mjs`. If the risk is higher than the task needs, split the PR. It also prints added, deleted and net lines: if net is positive, look for code to delete first. If it lists plan-required files, the PR needs `plan:` (SKILL.md → Plan).
-4. Fill in the body from `.github/pull_request_template.md`: Purpose plus the Artifacts block (SKILL.md format).
+3. `node tools/no-slop/check-risk.mjs`. Remove unrelated scope rather than splitting to lower a score. If a plan-required file or lasting commitment was missed, stop and report the oversight. Do not backdate approval or substitute a different plan.
+4. Fill in `.github/pull_request_template.md` from the original task. Use the feature and flow names from the map where applicable. Keep the brief proportional: combine short answers and omit inapplicable prompts outside Artifacts. Link existing contracts and decisions rather than copying them. Include reproduction steps, actual review performed and the complete Artifacts block (`SKILL.md` → Handoff and Artifacts).
+
+## Reviewing a change
+1. Start with the request and approved contract. Derive a case that could expose a false success. For example, when two invoices have the same amount, verify which ID changed, not just how many changed. Reproduce the result independently of the author's summary. Report any evidence you couldn't obtain.
+2. Inspect the diff, including changed tests. Check the failure path, state owner, compatibility, dependency scope and code that can be removed. Name a concrete consequence and reproducer for each defect. Label suggestions separately; don't invent a check to justify one.
+3. A missed guarantee goes back to a regression test. A new product requirement goes to the owner. After edits, recheck the original examples and counterexample on the final revision. A self-review cannot stand in for required human review.
 
 ## Merge gate (CI: `.github/workflows/verify.yml`)
 CI runs verify, then `merge-gate.mjs` taken from the base branch, using the base branch's `docs/merge-policy.json`. Neither can be changed by the PR under review.
@@ -23,13 +28,13 @@ CI runs verify, then `merge-gate.mjs` taken from the base branch, using the base
 | auto-approve | risk low, evidence clean, `stage` is `approve` | CI approves; a human merges |
 | auto-merge | risk low, evidence clean, `stage` is `merge` | CI approves and enables squash automerge |
 
-Risk is computed by `check-risk.mjs` from `docs/merge-policy.json` globs, plus deleted tests, changed assertions, 2+ features touched, and size. CODEOWNERS makes a human approval mandatory for policy, CI, config, tooling, auth and migrations.
+Risk uses path globs, detected test changes, feature count and size. This classification cannot grant design approval. `human-review` requests review, not proof of approval. Check actual owner coverage and branch protections rather than assuming the template enforces them.
 
 You never merge by hand, never change `stage`, and never edit the PR body to hide evidence.
 
 ## Review-fix loop
 For each review comment (human or AI):
-1. If it is valid: fix it. If the same mistake could recur, also open a check change.
+1. If it is valid: fix it and choose proportionate prevention (`enforcement.md` → Correction).
 2. If it is already addressed: reply with the commit SHA or test name that proves it.
 3. If you think it is wrong: reply with evidence (output, test). Do not change code to silence it.
 4. Re-run `npm run verify`, push, and update the Artifacts block.

@@ -28,7 +28,7 @@ function project(files) {
 
 async function lint(files) {
   const dir = project(files);
-  const results = await new ESLint({ cwd: dir }).lintFiles(Object.keys(files).filter((f) => f.startsWith("src/")));
+  const results = await new ESLint({ cwd: dir }).lintFiles(Object.keys(files).filter((file) => file !== "tsconfig.json"));
   const byFile = {};
   for (const r of results) byFile[r.filePath.slice(dir.length + 1)] = r.messages.map((m) => m.ruleId ?? m.message);
   return byFile;
@@ -64,4 +64,29 @@ test("template lint: module mocking is banned in tests", async () => {
     "src/features/a/a.test.ts": "import { vi, it } from 'vitest';\nvi.mock('./model/x');\nit('x', () => undefined);\n",
   });
   assert.ok(out["src/features/a/a.test.ts"].includes("no-restricted-syntax"), out["src/features/a/a.test.ts"].join());
+});
+
+test("template lint: shared owns scheduling, platform owns I/O", async () => {
+  const out = await lint({
+    "src/shared/io.ts": "export const load = () => fetch('/data');\nconsole.log('data');\n",
+    "src/shared/delay.ts": "export const delay = () => setTimeout(() => undefined, 10);\n",
+    "src/platform/http.ts": "export const load = () => fetch('/data');\n",
+    "src/platform/delay.ts": "export const delay = () => setTimeout(() => undefined, 10);\n",
+  });
+  assert.ok(out["src/shared/io.ts"].includes("no-restricted-globals"));
+  assert.ok(out["src/shared/io.ts"].includes("no-console"));
+  assert.deepEqual(out["src/shared/delay.ts"], []);
+  assert.deepEqual(out["src/platform/http.ts"], []);
+  assert.ok(out["src/platform/delay.ts"].includes("no-restricted-globals"));
+});
+
+test("template lint: JS features and browser tests receive the relevant rules", async () => {
+  const out = await lint({
+    "src/features/a/load.js": "export const load = () => fetch('/data');\n",
+    "src/features/a/view.jsx": "export const View = () => <button onClick={() => window.fetch('/data')} />;\n",
+    "e2e/save.spec.ts": "test.only('save', async () => {});\n",
+  });
+  assert.deepEqual(out["src/features/a/load.js"], ["no-restricted-globals"]);
+  assert.deepEqual(out["src/features/a/view.jsx"], ["no-restricted-properties"]);
+  assert.deepEqual(out["e2e/save.spec.ts"], ["no-restricted-syntax"]);
 });

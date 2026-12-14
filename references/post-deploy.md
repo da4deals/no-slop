@@ -8,7 +8,7 @@ Load when: deploying, verifying a deploy, adding a feature flag, or handling a p
 - [ ] `tools/app-driver` accepts `--url` to run the `@smoke` flows against a deployed environment
 - [ ] the human has written the allowed production actions into `docs/decisions/` (default: flag-off only)
 
-If any item fails, report the failing items and act only on what holds.
+If any item fails, report the gaps and do not act on production. Design approval is not production authorization.
 
 ## After every deploy
 1. Run the `@smoke` flows against the deployed URL with app-driver. Save screenshots and console errors.
@@ -19,5 +19,5 @@ If any item fails, report the failing items and act only on what holds.
 1. Contain: if the change is behind a flag and flag-off is approved, turn the flag off and report it. Anything else (rollback, data fix) goes to the human with evidence.
 2. Reproduce: write a failing test or app-driver flow that shows the bug.
 3. Fix it in a `fix` PR that includes the regression test.
-4. Lock it in: open a check change so this class of bug cannot recur. If it is not machine-checkable, say why.
+4. Record what prevents recurrence (`enforcement.md` → Correction). Open a separate check change if the regression test leaves a recurring, reliably detectable pattern uncovered.
 5. Record it: copy `docs/incidents/000-template.md` to the next free number and fill in every field.

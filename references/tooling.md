@@ -3,7 +3,7 @@
 Load when: repeating a manual step, needing to drive the app, or considering a tool, plugin, MCP server or skill.
 
 ## Rules
-- Check `tools/README.md` first. Extend an existing tool if one fits.
+- Check `tools/README.md` first. Keep a simple command when it suffices. Extend an existing tool before adding one; build a new CLI only for a demonstrated time saving or repeated error that justifies maintaining it.
 - One tool = `tools/<name>/` with a CLI, `--help`, a README (purpose + one example), and `*.test.mjs`.
 - Exit codes: 0 ok, 1 problems found, 2 run error. Text output, or JSON with `--json`.
 - Use stdlib and `docs/deps.md` packages only.

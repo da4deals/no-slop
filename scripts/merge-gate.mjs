@@ -54,7 +54,7 @@ function checkPlan(plan) {
   }
   const path = plan[0].split(/\s/)[0];
   if (readText(join(root, path)) === null) blocked.push(`plan: ${path} not found`);
-  else if (git(["cat-file", "-e", `${found.mergeBase}:${path}`], root) === null) human.push(`plan: ${path} is new in this PR; the human approves the plan with the code`);
+  else if (git(["cat-file", "-e", `${found.mergeBase}:${path}`], root) === null) human.push(`plan: ${path} is new in this PR; confirm prior owner approval and review the implementation separately`);
 }
 if (flags.verify !== "passed") blocked.push("verify failed");
 const { fields, error } = parseArtifacts(body);

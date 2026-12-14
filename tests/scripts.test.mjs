@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -47,6 +47,35 @@ function gate(dir, text, verify = "passed") {
   if (!r.stdout) throw new Error(r.stderr);
   return { code: r.status, ...JSON.parse(r.stdout) };
 }
+
+test("init installs the portable constitution and flags divergent instructions without replacing them", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "no-slop-init-"));
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  const installed = join(dir, "AGENTS.md");
+  const original = readFileSync(join(scripts, "..", "templates", "AGENTS.md"), "utf8");
+  const first = run("init.mjs", dir);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(readFileSync(installed, "utf8"), original);
+  const repeat = run("init.mjs", dir);
+  assert.equal(repeat.status, 0, repeat.stderr);
+  assert.equal(repeat.stderr, "");
+
+  const custom = "Owner instruction: preserve the existing public API.\n";
+  writeFileSync(installed, custom);
+  const update = run("init.mjs", dir);
+  assert.equal(update.status, 0, update.stderr);
+  assert.equal(readFileSync(installed, "utf8"), custom);
+  assert.match(update.stderr, /AGENTS\.md/);
+});
+
+test("init warns without trying to read a directory named AGENTS.md", (context) => {
+  const dir = mkdtempSync(join(tmpdir(), "no-slop-init-"));
+  context.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "AGENTS.md"));
+  const result = run("init.mjs", dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /AGENTS\.md/);
+});
 
 test("globToRegExp", () => {
   assert.ok(globToRegExp("src/features/**").test("src/features/a/b.ts"));
@@ -130,6 +159,17 @@ test("check-tests still detects a removed test", () => {
   assert.equal(run("check-tests.mjs", dir).status, 1);
 });
 
+test("check-tests: adding a test elsewhere cannot hide a lost case", () => {
+  const dir = repo({});
+  write(dir, {
+    "src/features/a/a.test.ts": "\n",
+    "src/features/a/other.test.ts": "test('unrelated', () => {})\n",
+  });
+  const result = run("check-tests.mjs", dir);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /a\.test\.ts.*1 -> 0/);
+});
+
 test("merge-gate: a branch cannot loosen its own policy", () => {
   const dir = repo({});
   write(dir, { "docs/merge-policy.json": JSON.stringify({ stage: "merge", high: [], medium: [], low: ["**"] }) });
@@ -156,7 +196,7 @@ test("merge-gate: plan-required change needs a plan; a new plan needs a human", 
   assert.ok(!approved.human.some((h) => h.startsWith("plan")));
   write(dir, { "docs/decisions/002-http.md": "# 2. http\n" });
   const fresh = gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/002-http.md" }));
-  assert.ok(fresh.human.some((h) => h.startsWith("plan")));
+  assert.match(fresh.human.join("\n"), /^plan: .*prior owner approval/m);
 });
 
 function qualityRepo(files) {
