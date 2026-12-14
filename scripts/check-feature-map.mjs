@@ -49,6 +49,8 @@ for (const line of map.split(/\r?\n/)) {
   if (!folders.includes(name)) problems.push(`${folder} in the map does not exist`);
   if (!screens || !flows || screens === "<screens>" || flows === "<flows>") {
     problems.push(`${name}: fill in screens and flows in the map`);
+  } else if (screens !== "none" && flows === "none") {
+    problems.push(`${name}: a listed screen needs at least one observable flow, even for a read-only view`);
   }
   rows.set(name, flows.split(",").map((flow) => flow.trim()).sort());
 }

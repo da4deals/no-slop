@@ -12,7 +12,7 @@ Load when: proving a change works, or setting up verify.
 Use `npm test` or `npm run e2e` for focused iteration. The verification commands run these scripts with JSON reporting to a fresh temporary path. The scripts must forward runner arguments. Do not supply a saved report. A runner failure or missing or unreadable report blocks verification.
 
 - `npm run check:feature-map -- --run unit` requires passing Vitest cases in each colocated feature test file. Tests elsewhere do not substitute. Empty results, failed files and skipped cases fail.
-- `npm run check:feature-map -- --run smoke` requires a passing Playwright case for every mapped flow. Put the exact marker in the test title, e.g. `@smoke [invoices:save] retains the entered amount`. Skipped, flaky or expected-failure results don't qualify. Only when there are no mapped flows **and** no `e2e/` directory is smoke reported as not applicable. Put browser tests under `e2e/`.
+- `npm run check:feature-map -- --run smoke` requires a passing Playwright case for every mapped flow. Each feature with a screen needs at least one flow, even for a read-only view. Put tests under `e2e/` with the exact marker in the title, e.g. `@smoke [invoices:save] retains the entered amount`. Skipped, flaky or expected-failure results don't qualify. Smoke is inapplicable only with no listed screens, no flows and no `e2e/` directory.
 - Without `--run`, the map check is structural only. Matching a file or title proves selection and execution, not that assertions prove the requested behavior. Inspect the actual assertions and retained state for each `ACn`.
 
 ## Proof per criterion
@@ -25,7 +25,7 @@ Take screenshots inside `@smoke` tests under `test-results/` or `playwright-repo
 ## Proof type by change
 | Change | Required proof |
 | --- | --- |
-| browser UI | an `@smoke` test for the flow that takes screenshots and asserts console errors = 0; drive it locally with `tools/app-driver` first; video for animations and transitions |
+| browser UI | run the real flow locally in Playwright; assert the outcome and zero console errors, capture screenshots and include video for animations and transitions |
 | API, CLI or persistence behavior | exercise the real public boundary; verify output, errors and resulting state |
 | stateful user flow | statechart (mermaid `stateDiagram-v2`) plus the UI proof |
 | pure logic | unit tests |
@@ -36,7 +36,7 @@ Take screenshots inside `@smoke` tests under `test-results/` or `playwright-repo
 
 Name screens and flows in proofs exactly as `docs/feature-map.md` does.
 
-If `tools/app-driver` is missing, build it first as its own change (`references/tooling.md`). Until it exists, list the UI proof under `unverified`.
+Use `tools/app-driver` when the project requires it. Otherwise run the local smoke test directly rather than building a second interface to the same flow. This does not replace the driver required by `post-deploy.md` or `automation.md`.
 
 ## Handoff
 

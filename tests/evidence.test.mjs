@@ -94,6 +94,14 @@ test("smoke verification matches exact feature and flow, not a similar title or 
   }
 });
 
+test("a declared screen cannot opt out of smoke verification by listing no flows", (context) => {
+  const { run, write } = project(context, "none");
+  write("docs/feature-map.md", "| invoices | src/features/invoices | Invoices | none |\n");
+  const result = run("smoke", null);
+  assert.equal(result.code, 1, result.output);
+  assert.match(result.output, /invoices:.*screen.*flow/i);
+});
+
 test("non-UI projects report smoke as inapplicable but still run existing browser suites", (context) => {
   const { root, run, write } = project(context, "none");
   const result = run("smoke", null);

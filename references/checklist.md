@@ -23,8 +23,7 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 - [ ] `docs/feature-map.md` lists screens and flows
 - [ ] first feature created via `new-feature`, contract agreed, first behavior demonstrated by a failing then passing test
 - [ ] `node tools/no-slop/check-quality.mjs --write` run once code exists; `docs/quality-baseline.json` committed with the human's approval
-- [ ] for browser flows, `tools/app-driver` built to the spec in `tooling.md`, with its test
-- [ ] every declared flow has an `@smoke [feature:flow-id]` case in `e2e/`
+- [ ] each feature with a screen lists a flow; every declared flow has an `@smoke [feature:flow-id]` case in `e2e/` with the evidence in `verification.md`
 - [ ] `npm run verify` passes with the expected cases executed on the final revision
 
 ## Ongoing
