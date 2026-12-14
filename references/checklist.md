@@ -6,12 +6,13 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 - [ ] `AGENTS.md` includes the engineering constitution. If `init` preserved different project instructions, compare them with `templates/AGENTS.md` and resolve conflicts with the owner; never overwrite local policy.
 - [ ] git repo with a committed `main` (check-tests needs a base)
 - [ ] `package.json` scripts merged from `templates/package.scripts.json`
-- [ ] packages in `docs/deps.md` installed with `--save-exact`; `typescript` inside the `typescript-eslint` peer range (`npm view typescript-eslint peerDependencies`); lockfile committed; `.npmrc` present
+- [ ] owner approved exact tool versions and scopes before installation (`dependencies.md`); existing projects migrated the register and checker together
+- [ ] packages installed with `--save-exact`; `typescript` inside the approved `typescript-eslint` version's peer range; `node tools/no-slop/check-deps.mjs` passes; lockfile reviewed and committed; `.npmrc` present
 - [ ] `tsconfig.json` extends `tsconfig.strict.json`
 - [ ] `eslint.config.mjs` and `.dependency-cruiser.cjs` at the root
 - [ ] `.gitignore` covers `.env` and `artifacts/`; `.env.example` exists
 - [ ] gitleaks installed (`brew install gitleaks`)
-- [ ] `npm run verify` passes on the empty project
+- [ ] `npm run verify:setup` passes; report setup only, not product verification
 - [ ] Stop hook in `.claude/settings.json` fires
 - [ ] `.github/workflows/verify.yml` and `maintenance.yml` present; `.nvmrc` matches your Node version
 - [ ] `main` protected: require the `verify` check, PRs only, squash merge
@@ -22,8 +23,9 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 - [ ] `docs/feature-map.md` lists screens and flows
 - [ ] first feature created via `new-feature`, contract agreed, first behavior demonstrated by a failing then passing test
 - [ ] `node tools/no-slop/check-quality.mjs --write` run once code exists; `docs/quality-baseline.json` committed with the human's approval
-- [ ] `tools/app-driver` built to the spec in `tooling.md`, with its test
-- [ ] first `@smoke` e2e test
+- [ ] for browser flows, `tools/app-driver` built to the spec in `tooling.md`, with its test
+- [ ] every declared flow has an `@smoke [feature:flow-id]` case in `e2e/`
+- [ ] `npm run verify` passes with the expected cases executed on the final revision
 
 ## Ongoing
 - [ ] corrections have proportionate prevention (`enforcement.md` → Correction)

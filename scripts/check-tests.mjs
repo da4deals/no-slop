@@ -56,7 +56,7 @@ for (const [file, { status, old }] of changed) {
 if (problems.length) {
   console.log(`check-tests (base ${base}): ${problems.length} violation(s) - needs human review:`);
   for (const p of problems) console.log(`  x ${p}`);
-  console.log("\nIf a test really is wrong, show an artifact proving the new expectation in the PR.");
+  console.log("\nRestore required coverage. For intentional retirement, document the exact cases and retained guarantees for the owner. A decision record does not override this check.");
   process.exit(1);
 }
 console.log(`check-tests (base ${base}): ok`);

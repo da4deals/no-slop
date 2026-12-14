@@ -17,6 +17,14 @@ Use the request itself as the brief for a small fix. Carry the same examples int
 
 Run the relevant cases and `npm run verify` in the target project. Tell the owner how to reproduce the result and what remains unverified. A failing or missing required check means **incomplete**, even if the focused test passed. **Ready for review** is not owner acceptance.
 
+## What counts as evidence?
+
+- **Installation:** `npm run verify:setup` checks the register, test guard, feature map and tool tests. An empty scaffold can pass setup, not product verification.
+- **Product:** `npm run verify:fast` requires fresh Vitest results for the colocated feature cases. `npm run verify` also checks each mapped browser flow against a passing Playwright title such as `@smoke [invoices:save] retains the amount`. Review the assertions against the request, not just the file or title.
+- **Retirement:** [record the exact cases and surviving guarantees](references/testing.md#test-retirement) before removing tests. The decision does not override a failing check.
+
+For existing installations, update `check-feature-map.mjs` **and** its new sibling `test-evidence.mjs`, merge the [updated scripts](templates/package.scripts.json), and label existing browser cases under `e2e/` with the mapped feature and flow. Preserve stricter local rules and existing test coverage. See [execution evidence](references/verification.md#execution-evidence) for runner requirements.
+
 ## Who decides?
 
 The [engineering constitution](templates/AGENTS.md) is installed as the project's `AGENTS.md`. Agents with and without the skill use the same decision rules. `SKILL.md` and `references/` provide procedures, not additional authority. These are instructions for agents and reviewers, not automated proof of approval.
@@ -26,6 +34,14 @@ The [engineering constitution](templates/AGENTS.md) is installed as the project'
 - **Owner decision:** if the change needs a migration, stop before implementing it. Present alternatives, data impact and recovery. A green check cannot approve a design.
 
 If mandatory requirements conflict, pause the affected work and ask for a specific decision. When only design preferences compete, choose the simplest option that preserves the guarantees. See [decision scenarios](tests/decision-authority.md) for examples to try with either entry point.
+
+## Dependency ownership
+
+Prefer existing capabilities, native APIs and small owned product logic. Use vetted implementations for security-sensitive primitives. [Compare alternatives and get approval](references/dependencies.md) before adopting third-party code, including development tools and copied source.
+
+The [dependency register](templates/docs/deps.md) starts empty. Review the initial toolchain as a set of exact versions and scopes. The project checker matches each direct declaration by name, category and version, requires a scope and dated approval reference, and preserves the `dependencies` limit. A matching record cannot prove who approved it or where the package is used.
+
+**Existing installations:** [migrate the old register and checker together](references/dependencies.md#migrate-an-existing-project). Rerunning `init` replaces neither. A name-only entry is not a version approval.
 
 ## Setup
 

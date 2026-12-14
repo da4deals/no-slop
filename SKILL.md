@@ -17,8 +17,8 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 | Defining outcomes | Write the change brief in the task or existing PR template. Example: given invoice 42 for $10, saving 42 for $20 returns a conflict and rereading 42 still yields $10. Checking just the conflict would miss an overwrite. |
 | Choosing a design | Check actual effects and `planRequired` in `docs/merge-policy.json`. For an owner decision use the new feature contract for its own API or `docs/decisions/000-template.md` for a broader decision. Wait for scoped approval. Routine work needs neither. |
 | Locating code | `references/structure.md` for imports and wrappers. Reuse an approved capability in scope before building another. A missing wrapper is a design decision, not permission to add a layer. |
-| Testing or simplifying | `references/testing.md` for the first failing case, characterization tests and test changes. Use the smallest real boundary that exposes a wrong outcome. |
-| Verifying | `references/verification.md` for proof by change type. Identify requirements early, including missing tools. Verify the final revision, not just the first passing version. |
+| Testing or simplifying | `references/testing.md` for the first failing case, characterization, property tests and controlled retirement. Use the smallest real boundary that exposes a wrong outcome. |
+| Verifying | `references/verification.md` for evidence by change type. `verify:setup` is not product verification. Inspect the actual cases and effects on the final revision. |
 | Reviewing | `references/git-pr.md` → Reviewing a change. Check behavior against the request first, then the diff. Use `/no-slop review` for a requested review. Don't turn a review request into edits. |
 | Opening or updating a PR | `references/git-pr.md` for overlap, risk and the review-fix loop. Use the handoff below. |
 
@@ -28,7 +28,7 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 | --- | --- |
 | `check-quality` regression | Run it with `--list`. Address the cause, not the number. Only the owner can raise a baseline. |
 | Failed check or correction | `references/enforcement.md`. Distinguish a blocking rule from an advisory. Never silently loosen a check. |
-| Third-party package, upgrade, copied code or expanded use | `references/dependencies.md`. Applies to tests and tools too. Verify, propose and wait for approval. |
+| Setup tools, third-party packages, upgrades, copied code, expanded use or a failed dependency check | `references/dependencies.md` for ownership, proposal and register migration. Verify, propose and wait for approval. |
 | Secrets, env, auth, permissions, payments, migrations, user input | `references/security.md` |
 | Repeated manual work | `references/tooling.md`. Keep a simple command unless a tool earns its maintenance cost. |
 | Stop hook blocks or a command cannot run | Investigate the failure. A hook that stops retrying does not mean verification passed. Report unresolved errors under `unverified`. |

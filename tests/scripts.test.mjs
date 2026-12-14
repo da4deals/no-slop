@@ -170,6 +170,19 @@ test("check-tests: adding a test elsewhere cannot hide a lost case", () => {
   assert.match(result.stdout, /a\.test\.ts.*1 -> 0/);
 });
 
+test("check-tests: a retirement record in the branch or base cannot authorize deletion", (context) => {
+  const record = { "docs/decisions/045-retire.md": "Status: accepted\nOwner approval: #42\nRemove src/features/a/a.test.ts\n" };
+  for (const atBase of [true, false]) {
+    const dir = repo(atBase ? record : {});
+    context.after(() => rmSync(dir, { recursive: true, force: true }));
+    if (!atBase) write(dir, record);
+    rmSync(join(dir, "src/features/a/a.test.ts"));
+    const result = run("check-tests.mjs", dir);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /test file deleted: src\/features\/a\/a.test.ts/);
+  }
+});
+
 test("merge-gate: a branch cannot loosen its own policy", () => {
   const dir = repo({});
   write(dir, { "docs/merge-policy.json": JSON.stringify({ stage: "merge", high: [], medium: [], low: ["**"] }) });

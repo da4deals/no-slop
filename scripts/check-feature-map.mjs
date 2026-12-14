@@ -2,17 +2,23 @@
 import { readdirSync, statSync, existsSync } from "node:fs";
 import { join, normalize, resolve } from "node:path";
 import { readText, parseArgs, handleHelp } from "./lib.mjs";
+import { verifySuite } from "./test-evidence.mjs";
 
 const HELP = `
-Usage: node check-feature-map.mjs [project-path] [--features src/features]
+Usage: node check-feature-map.mjs [project-path] [--features src/features] [--run unit|smoke]
 
 Checks one map row per feature, matching flow IDs, filled-in templates and a nonempty
-colocated test file. Run the test suite separately to verify behavior.
-Exit: 0 - ok, 1 - mismatches, 2 - no map.
+colocated test file. With --run, execute the project's test or e2e script and
+require passing cases for the mapped feature files or @smoke [feature:flow] titles.
+Exit: 0 - ok, 1 - mismatches or failed tests, 2 - invalid input or missing report.
 `;
 
-const { positional, flags } = parseArgs(process.argv.slice(2), ["features"]);
+const { positional, flags } = parseArgs(process.argv.slice(2), ["features", "run"]);
 handleHelp(flags, HELP);
+if ("run" in flags && !["unit", "smoke"].includes(flags.run)) {
+  console.error("check-feature-map: --run requires unit or smoke");
+  process.exit(2);
+}
 const root = resolve(positional[0] ?? ".");
 const featuresRel = normalize(flags.features ?? "src/features").replace(/\/$/, "");
 const featuresDir = join(root, featuresRel);
@@ -28,6 +34,7 @@ const folders = existsSync(featuresDir)
   : [];
 const problems = [];
 const rows = new Map();
+const testFiles = new Set();
 
 for (const line of map.split(/\r?\n/)) {
   if (!line.trim().startsWith("|")) continue;
@@ -68,9 +75,12 @@ for (const name of folders) {
   const dir = join(featuresDir, name);
   if (!rows.has(name)) problems.push(`${featuresRel}/${name} is missing from the map`);
   else checkContract(name, readText(join(dir, "FEATURE.md")), rows.get(name));
-  if (!["ts", "tsx", "js", "jsx"].some((ext) => readText(join(dir, `${name}.test.${ext}`))?.trim())) {
+  const files = ["ts", "tsx", "js", "jsx"].map((ext) => join(dir, `${name}.test.${ext}`));
+  const tests = files.filter((file) => readText(file)?.trim());
+  if (!tests.length) {
     problems.push(`${name}: write a behavioral test in ${name}.test.ts or its TSX/JS/JSX equivalent`);
   }
+  for (const file of tests) testFiles.add(file);
 }
 
 if (problems.length) {
@@ -79,3 +89,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`check-feature-map: ok (${folders.length} features)`);
+if (flags.run) process.exitCode = verifySuite(root, flags.run, rows, testFiles);

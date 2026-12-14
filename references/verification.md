@@ -3,8 +3,17 @@
 Load when: proving a change works, or setting up verify.
 
 ## Commands
-- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:feature-map → check:quality → test:tools → test. The Stop hook runs this.
-- `npm run verify`: verify:fast → format:check → build → e2e (`@smoke`) → security (npm audit high + gitleaks). Done requires this one.
+- `npm run verify:setup`: dependency register, test-source guard, feature structure and tool tests. Use to check installation before the first product case. Report **setup only**; this cannot establish product readiness.
+- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:quality → test:tools → feature map with unit evidence. The Stop hook runs this; it does not replace full verification.
+- `npm run verify`: verify:fast → format:check → build → feature map with smoke evidence → security (npm audit high + gitleaks). Required for review readiness.
+
+## Execution evidence
+
+Use `npm test` or `npm run e2e` for focused iteration. The verification commands run these scripts with JSON reporting to a fresh temporary path. The scripts must forward runner arguments. Do not supply a saved report. A runner failure or missing or unreadable report blocks verification.
+
+- `npm run check:feature-map -- --run unit` requires passing Vitest cases in each colocated feature test file. Tests elsewhere do not substitute. Empty results, failed files and skipped cases fail.
+- `npm run check:feature-map -- --run smoke` requires a passing Playwright case for every mapped flow. Put the exact marker in the test title, e.g. `@smoke [invoices:save] retains the entered amount`. Skipped, flaky or expected-failure results don't qualify. Only when there are no mapped flows **and** no `e2e/` directory is smoke reported as not applicable. Put browser tests under `e2e/`.
+- Without `--run`, the map check is structural only. Matching a file or title proves selection and execution, not that assertions prove the requested behavior. Inspect the actual assertions and retained state for each `ACn`.
 
 ## Proof per criterion
 Map each original `ACn` to a test or command **and its observed result** for the final revision. For a bug, include the failing observation before the fix and the passing result after it. For example: `AC1 saving 42 for $20 when 42 already holds $10 must conflict without overwriting → invoice.test.ts / preserves original: before $20 stored; after conflict, $10 retained`.
@@ -16,10 +25,11 @@ Take screenshots inside `@smoke` tests under `test-results/` or `playwright-repo
 ## Proof type by change
 | Change | Required proof |
 | --- | --- |
-| UI or user-visible behavior | an `@smoke` test for the flow that takes screenshots and asserts console errors = 0; drive it locally with `tools/app-driver` first; video for animations and transitions |
+| browser UI | an `@smoke` test for the flow that takes screenshots and asserts console errors = 0; drive it locally with `tools/app-driver` first; video for animations and transitions |
+| API, CLI or persistence behavior | exercise the real public boundary; verify output, errors and resulting state |
 | stateful user flow | statechart (mermaid `stateDiagram-v2`) plus the UI proof |
 | pure logic | unit tests |
-| parser, algorithm, invariant | property-based tests with `fast-check`. If it is not in `docs/deps.md`, propose it first |
+| parser, algorithm, invariant | state the property and show exhaustive or reproducibly generated cases (`testing.md` → Properties without a mandatory package) |
 | multi-actor flow (sync, notifications, multi-device) | the above, and propose a TLA+ model to the human |
 | behavior-preserving refactor | same characterization tests passing before and after, plus verify |
 | no runtime effect (types, docs) | relevant type or document checks and verify; say why there is no runtime proof |

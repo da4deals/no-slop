@@ -10,11 +10,12 @@
     "check:feature-map": "node tools/no-slop/check-feature-map.mjs",
     "check:quality": "node tools/no-slop/check-quality.mjs",
     "test:tools": "node --test \"tools/**/*.test.mjs\"",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --exclude \"tools/**\" --exclude \"e2e/**\"",
     "build": "vite build",
-    "e2e": "playwright test --grep @smoke --pass-with-no-tests",
+    "e2e": "playwright test e2e/ --grep @smoke",
     "security": "npm audit --audit-level=high && gitleaks detect --no-banner",
-    "verify:fast": "npm run typecheck && npm run lint && npm run boundaries && npm run check:deps && npm run check:tests && npm run check:feature-map && npm run check:quality && npm run test:tools && npm run test",
-    "verify": "npm run verify:fast && npm run format:check && npm run build && npm run e2e && npm run security"
+    "verify:setup": "npm run check:deps && npm run check:tests && npm run check:feature-map && npm run test:tools",
+    "verify:fast": "npm run typecheck && npm run lint && npm run boundaries && npm run check:deps && npm run check:tests && npm run check:quality && npm run test:tools && npm run check:feature-map -- --run unit",
+    "verify": "npm run verify:fast && npm run format:check && npm run build && npm run check:feature-map -- --run smoke && npm run security"
   }
 }

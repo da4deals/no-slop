@@ -6,7 +6,7 @@ Load when: repeating a manual step, needing to drive the app, or considering a t
 - Check `tools/README.md` first. Keep a simple command when it suffices. Extend an existing tool before adding one; build a new CLI only for a demonstrated time saving or repeated error that justifies maintaining it.
 - One tool = `tools/<name>/` with a CLI, `--help`, a README (purpose + one example), and `*.test.mjs`.
 - Exit codes: 0 ok, 1 problems found, 2 run error. Text output, or JSON with `--json`.
-- Use stdlib and `docs/deps.md` packages only.
+- Use stdlib and packages approved for this purpose in `docs/deps.md` only.
 - Add a row to `tools/README.md`.
 - Third-party plugins, skills and MCP servers go through the package proposal flow (`references/dependencies.md`).
 
@@ -14,9 +14,9 @@ Load when: repeating a manual step, needing to drive the app, or considering a t
 | Tool | Purpose |
 | --- | --- |
 | tools/no-slop/new-feature.mjs | feature folder + map row |
-| tools/no-slop/check-deps.mjs | package.json vs docs/deps.md |
-| tools/no-slop/check-tests.mjs | deleted, weakened or skipped tests vs main |
-| tools/no-slop/check-feature-map.mjs | src/features vs docs/feature-map.md |
+| tools/no-slop/check-deps.mjs | direct declarations vs approved categories, versions and limit; review actual use separately |
+| tools/no-slop/check-tests.mjs | deleted test files, count reductions and skip markers vs main |
+| tools/no-slop/check-feature-map.mjs | feature structure; `--run unit` or `--run smoke` verifies execution against the map |
 | tools/no-slop/stop-verify.mjs | Stop hook: verify:fast |
 | tools/no-slop/check-risk.mjs | low/medium/high from docs/merge-policy.json |
 | tools/no-slop/merge-gate.mjs | CI merge decision from evidence + risk + stage |

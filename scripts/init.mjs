@@ -73,4 +73,5 @@ console.log(`
 Next: work through references/checklist.md in the no-slop skill, starting with Day 0.
   - Merge every script in package.scripts.json into package.json, then delete package.scripts.json.
   - tsconfig.json extends tsconfig.strict.json.
-  - docs/deps.md lists only the template toolchain; any other package needs human approval.`);
+  - Get owner approval for exact tool versions and scopes before installation. Record them in docs/deps.md.
+  - Existing project? Review the register and installed checker together (references/dependencies.md → Migrate an existing project).`);

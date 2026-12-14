@@ -13,11 +13,11 @@ Out of scope: {{adjacent behavior this feature does not own}}
 
 Owner approval: {{date and reference for the agreed contract}}
 
-## Flows (each has an @smoke e2e test)
+## Flows (each has an @smoke [__NAME__:flow-id] e2e test)
 
 - {{flow-id}}: {{starting state → action → observable outcome}}
 
-## Invariants (each has a unit or property test)
+## Invariants (check each across inputs)
 
 - {{what must remain true, including on failure}}
 

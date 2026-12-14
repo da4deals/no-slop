@@ -16,17 +16,29 @@ Example: a duplicate invoice number must be rejected. Start with an existing inv
 | --- | --- |
 | feature | a colocated `<f>.test.ts` (or matching JS/JSX/TSX equivalent) exercising the contract; test model rules directly |
 | behavior spanning modules or persistence | integration test through the real public interface, isolating external services at the platform boundary |
-| each flow in `FEATURE.md` | e2e test tagged `@smoke` (Playwright) |
+| each flow in `FEATURE.md` | Playwright test under `e2e/` with `@smoke [feature:flow-id]` in its title |
 | bug fix | a failing test first, then the fix |
 | platform/ wrapper | contract test |
 | tool or lint rule in `tools/` | `*.test.mjs` (node:test) |
-| parser, algorithm, invariant | property-based test (`references/verification.md`) |
+| parser, algorithm, invariant | check a property across inputs as described below |
 
 Module mocking (`vi.mock`, `jest.mock`, `doMock`, `unstable_mockModule`) is a lint error. Pass dependencies in, or fake them behind their `src/platform/` wrapper.
+
+## Properties without a mandatory package
+
+State the guarantee independently of the implementation. For a small finite domain, enumerate every case with the existing test runner. For example, check each state and action against the agreed transition table, including denied transitions and their unchanged state. A few handpicked examples are not exhaustive.
+
+For a large or open domain, include boundaries and generate reproducible inputs. For sorting, check order **and** preservation of the input multiset; returning an empty list must fail. Report the failing input and seed where applicable. Keep a minimal regression example. Prefer an existing approved generator; propose a library such as `fast-check` if generation or shrinking would otherwise require substantial custom code. Don't build a testing framework or adopt an unapproved package. Existing project mandates still apply until changed by the owner.
 
 ## `check-tests` fails (compared with the merge-base of main) when
 - a test file is deleted
 - a changed test file has fewer tests
 - `skip`, `only`, `todo`, `xit`, `xdescribe`, `fit`, `fdescribe` or `@pytest.mark.skip`/`xfail` is added
 
-This is a source-level guard, not a test runner. Counts do not establish coverage. If an expectation was wrong, cite the requirement and independent evidence under `tests changed`. Do not add filler to keep counts stable. For intentional removal or consolidation, identify the retired behavior or replacement coverage and stop for a human decision. A red check still blocks; do not bypass it.
+This is a source-level guard, not a test runner. Counts cannot detect every replacement or weakened assertion. Review the diff even when counts match. If an expectation was wrong, cite the requirement and independent evidence under `tests changed`. Do not add filler to keep counts stable.
+
+## Test retirement
+
+Before removal or consolidation, use the retirement section of `docs/decisions/000-template.md` in a separate owner decision. Name the exact tests, the behavior being retired, what still needs protection, and how the reviewer can reproduce that protection. For a pure refactor, retain the same characterization cases. A decision to remove a product feature does not implicitly retire its tests.
+
+The record is **not a waiver**. Neither its path, status, presence on the base branch nor an approval comment makes a failing check pass. If the current guard blocks the change, preserve the tests and report the conflict. Any future exception mechanism requires its own owner-approved policy change with negative tests for wrong paths, unrelated cases, stale scope and reuse. Never add a skip, change the baseline or pad counts to complete a retirement.

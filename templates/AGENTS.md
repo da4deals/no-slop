@@ -27,13 +27,16 @@ After investigation, take the most restrictive applicable route:
 | **Behavior change** | State what changes, what stays true and relevant failure cases. An explicit request can settle the product decision. Ask only about unresolved outcomes; don't infer new requirements. |
 | **Routine** | For a fix or refactor within an agreed contract, choose the implementation and tests. No design document or extra permission needed. |
 
-For an owner decision, show alternatives, a recommendation, impact and reversal cost in a short table or diagram. Record approval with scope and reference in the relevant `FEATURE.md` for a new feature's own API or `docs/decisions/NNN-x.md` for broader decisions. Record approved packages in `docs/deps.md`. Do not approve your own proposal. Revisit only if scope or assumptions change.
+For an owner decision, show alternatives, a recommendation, impact and reversal cost in a short table or diagram. Record approval with scope and reference in the relevant `FEATURE.md` for a new feature's own API or `docs/decisions/NNN-x.md` for broader decisions. Do not approve your own proposal. Revisit only if scope or assumptions change.
+
+For packages, compare an owned solution with the exact candidate, including license, maintenance and replacement costs. Unverified is not approved. Before installation obtain scoped approval, including for setup tools. Record each approved category, exact version, use and dated reference in `docs/deps.md`. Run `node tools/no-slop/check-deps.mjs` and review the actual callers and lockfile. A matching row cannot prove consent or authorize another use. For copied code, record source, revision, license, destination and maintenance owner in an approved decision before inclusion.
 
 ## Conflicts and exceptions
 
 - **Defaults disagree:** choose the higher priority that satisfies all mandatory constraints. Explain material trade-offs. For example, reuse a vetted security primitive instead of writing a smaller custom one.
 - **Requirements conflict or scope expands:** pause the affected work. State both constraints, the consequence and the smallest safe alternative. Ask the owner for the specific decision needed. A low risk score or an existing plan file is not authorization.
 - **A rule would have to change:** propose a separate, narrowly scoped owner decision with the reason, affected guarantee, replacement protection and end condition. Until the policy and checks actually change, the original rule applies. Never weaken a test, baseline, check or approval requirement to finish the task.
+- **Test retirement:** use the retirement section of `docs/decisions/000-template.md` before removing or consolidating cases. Name the exact scope, retired behavior and remaining evidence. A record is not a waiver. If a check blocks removal, keep the tests and escalate.
 
 ## Engineering workflow
 
@@ -43,6 +46,8 @@ For an owner decision, show alternatives, a recommendation, impact and reversal 
 4. **Prove the gap.** For a fix or new behavior, run one focused test against the old behavior and observe the intended failure. An import error, broken fixture or unavailable service doesn't count. For a pure refactor, first capture the current behavior in passing tests. For a documentation-only change, check the documented claim instead.
 5. **Implement and simplify.** Make that case pass at the responsible boundary. While green, remove what the change makes unused, simplify and rerun the same case. Repeat for the next outcome. Don't split logic to satisfy a metric, introduce speculative abstractions, clean up unrelated code or weaken a test. No skips, import-only proofs, module mocks or filler assertions.
 6. **Verify.** Run relevant tests and `npm run verify` on the final revision. Inspect which cases actually ran and their effects. A failing outcome returns to its test; a policy conflict goes to the owner. After any correction repeat verification and review. Missing or stale evidence means incomplete.
+
+`npm run verify:setup` checks installation only. Product verification needs passing colocated feature cases and a Playwright `@smoke [feature:flow-id]` title under `e2e/` for each mapped flow. Matching a title does not prove the assertion. For parsers, algorithms and invariants check the property exhaustively on small finite domains or across reproducible generated inputs and boundaries. No new library is implied.
 
 Compose features in `src/app/` through `index.ts`. Features never import one another or app code. Use `src/platform/` for I/O, env, logging, flags and parsing external data. Use `src/shared/` for timers and effects. Implement an approved wrapper with a contract test; propose missing contracts first. No inline disables or explanatory comments in `src/`; link decisions using `// see docs/decisions/NNN-x.md`.
 

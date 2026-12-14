@@ -15,7 +15,7 @@ Load when: creating a file or folder, adding an import, or using a nuanced API.
 | `src/shared/` | code used by 2+ features; timer and effect wrappers |
 | `src/platform/` | the only outside-world contact: http, storage, env, logger, flags |
 | `tools/` | project CLIs and lint rules |
-| `docs/feature-map.md`, `docs/deps.md`, `docs/decisions/NNN-*.md` | map, dependency allowlist, ADRs |
+| `docs/feature-map.md`, `docs/deps.md`, `docs/decisions/NNN-*.md` | map, dependency approvals, ADRs |
 
 ## Imports (dependency-cruiser enforces these)
 | From | Allowed | Forbidden |
@@ -23,7 +23,7 @@ Load when: creating a file or folder, adding an import, or using a nuanced API.
 | app/ | features/*/index.ts, shared/, platform/ | feature internals |
 | features/X | own files, shared/, platform/ | other features, app/ |
 | shared/ | shared/, platform/ | features/, app/ |
-| platform/ | platform/, allowlisted packages | features/, shared/, app/ |
+| platform/ | platform/, packages approved for this use | features/, shared/, app/ |
 
 No circular imports.
 
@@ -42,5 +42,5 @@ Use the wrapper for its specific responsibility. Shared code consumes platform A
 ## Moves
 - Create features only with `new-feature`.
 - Except for the designated timer and effect wrappers, keep helpers local until two features need the same policy. Similar-looking code that should evolve independently stays separate.
-- Before removing a feature, get owner confirmation of the retired behavior, data disposition and tests affected (`testing.md`). Remove its folder, wiring and map row together; preserve tests for behavior that remains.
+- Before removing a feature, resolve behavior, data disposition and test retirement separately (`testing.md` → Test retirement). If active checks block removal, stop. Otherwise remove its folder, wiring and map row together; preserve tests for behavior that remains.
 - Size limits (file 300 lines, function 50 lines, complexity 10, depth 3) are lint errors. Remove redundant paths first. Extract a cohesive responsibility with a name that explains its role, not numbered helpers to satisfy a metric. If the limit forces a worse design, show the trade-off to the owner.
