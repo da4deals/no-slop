@@ -50,7 +50,7 @@ For packages, compare an owned solution with the exact candidate, including lice
 
 `npm run verify:setup` checks installation only. Product verification needs passing colocated feature cases. For parsers, algorithms and invariants check the property exhaustively on small finite domains or across reproducible generated inputs and boundaries. No new library is implied.
 
-Each feature with a screen needs at least one observable flow. For each mapped flow run a Playwright test under `e2e/` titled with `@smoke [feature:flow-id]`. Assert the outcome and zero console errors, capture screenshots and include video for animations and transitions. Matching a title does not prove the assertion.
+Each feature with a screen needs at least one observable flow. For each mapped flow run a Playwright test under `e2e/` titled with `@smoke [feature:flow-id]`. Assert the outcome and zero console errors, capture screenshots and include video for animations and transitions. Matching a title does not prove the assertion. Look at and drive the running app with `tools/app-driver`, not throwaway scripts.
 
 Compose features in `src/app/` through `index.ts`. Features never import one another or app code. Use `src/platform/` for I/O, env, logging, flags and parsing external data. Use `src/shared/` for timers and effects; `src/platform/` schedules its own I/O timeouts and retries. Implement an approved wrapper with a contract test; propose missing contracts first. No inline disables or explanatory comments in `src/`; link decisions using `// see docs/decisions/NNN-x.md`.
 

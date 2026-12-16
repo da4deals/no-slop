@@ -199,6 +199,33 @@ describe("no-slop workflow on a fresh TypeScript web project", { concurrency: fa
     assert.match(smoke.out, /\[invoices:reject-duplicate\]/);
   });
 
+  it("app-driver drives the feature and runs a mapped flow against the served app", SLOW, async () => {
+    const url = "http://localhost:5174";
+    const driver = (...args) => sh(process.execPath, [join(root, "tools/app-driver/app-driver.mjs"), ...args, "--url", url]);
+    try {
+      const started = driver("start", "--serve", "./node_modules/.bin/vite --port 5174 --strictPort");
+      assert.equal(started.status, 0, started.out);
+      for (const [number, amount] of [["42", "10"], ["42", "20"]]) {
+        assert.equal(driver("fill", "Invoice number", number).status, 0);
+        assert.equal(driver("fill", "Amount", amount).status, 0);
+        assert.equal(driver("click", "button", "Save").status, 0);
+      }
+      const snapshot = driver("snapshot");
+      assert.match(snapshot.out, /42: 10/);
+      assert.match(snapshot.out, /Invoice number already exists/);
+      assert.equal(driver("console").status, 0);
+      const flow = driver("flow", "invoices:reject-duplicate");
+      assert.equal(flow.status, 0, flow.out);
+      const unknown = driver("flow", "invoices:archive");
+      assert.equal(unknown.status, 1);
+      assert.match(unknown.out, /no @smoke test titled \[invoices:archive\]/);
+    } finally {
+      assert.equal(driver("stop").status, 0);
+    }
+    const stillServing = await fetch(url).then(() => true, () => false);
+    assert.equal(stillServing, false, "stop ends the app it started");
+  });
+
   it("full verify passes on a fresh install with one correct feature", SLOW, () => {
     const verify = npm("verify");
     const tail = verify.out.split("\n").slice(-40).join("\n");

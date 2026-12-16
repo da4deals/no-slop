@@ -8,12 +8,14 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 - [ ] `package.json` scripts merged from `templates/package.scripts.json`
 - [ ] owner approved exact tool versions and scopes before installation (`dependencies.md`); existing projects migrated the register and checker together
 - [ ] packages installed with `--save-exact`; `typescript` inside the approved `typescript-eslint` version's peer range; `node tools/no-slop/check-deps.mjs` passes; lockfile reviewed and committed; `.npmrc` present
-- [ ] `tsconfig.json` extends `tsconfig.strict.json`
+- [ ] `tsconfig.json` extends `tsconfig.strict.json` and includes `src` and `e2e`, not `*.config.*`
 - [ ] `eslint.config.mjs` and `.dependency-cruiser.cjs` at the root
 - [ ] `.gitignore` covers `.env`, `artifacts/` and `prototypes/`; `.env.example` and `.prettierignore` exist
 - [ ] gitleaks approved with the toolchain and installed locally; CI pins its version and checksum, and pins GitHub Actions by commit SHA
 - [ ] `npm run verify:setup` passes; report setup only, not product verification
 - [ ] Stop hook in `.claude/settings.json` fires
+- [ ] `npm run dev` serves the app, `playwright.config` reads `APP_URL`, and `node tools/app-driver/app-driver.mjs doctor` passes
+- [ ] dev data is scripted where the app needs it (seed, test users, auth) and has a test
 - [ ] `.github/workflows/verify.yml` and `maintenance.yml` present; `.nvmrc` matches your Node version
 - [ ] `main` protected: require the `verify` and `gate` checks, PRs only, squash merge
 - [ ] CODEOWNERS: `OWNER` replaced; "Require review from Code Owners" on

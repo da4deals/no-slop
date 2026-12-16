@@ -8,7 +8,7 @@ This loop catches what a PR cannot see: a rule added after code merged, a securi
 `verify:fast` + `npm audit --audit-level=high` + `check-drift.mjs` on `main`. Findings go into one open issue labeled `maintenance`.
 
 ## `/no-slop maintain` (agent; scheduled or on demand)
-1. On an up-to-date `main`, run `npm run verify`, `npm audit --audit-level=high`, `node tools/no-slop/check-drift.mjs`, `node tools/no-slop/check-quality.mjs --list`, and `/no-slop audit`. Read the open `maintenance` issue.
+1. On an up-to-date `main`, run `npm run verify`, `npm audit --audit-level=high`, `node tools/no-slop/check-drift.mjs`, `node tools/no-slop/check-quality.mjs --list`, and `/no-slop audit`. Read the open `maintenance` issue. Drive each feature's `How to reach` with app-driver and fix stale steps or add gotchas in the same pass.
 2. Rank the findings: security, then red verify, then copyable bad patterns, then dead code, then drift.
 3. Separate failing checks from advisory findings. For each justified change, state the concrete defect or maintenance cost and open a focused remediation PR once required decisions are resolved. For an advisory with no useful change, record why in the issue. Do not edit code to reduce a metric alone.
 

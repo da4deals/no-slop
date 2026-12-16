@@ -5,7 +5,7 @@ Load when: deploying, verifying a deploy, adding a feature flag, or handling a p
 ## Gate (all must hold before an agent acts on production)
 - [ ] `src/platform/logger` emits structured JSON logs with `feature` and `flow` fields named as in `docs/feature-map.md`
 - [ ] `src/platform/flags` wraps feature flags; every flag has an owner and a removal date in the feature's `FEATURE.md`
-- [ ] `tools/app-driver` accepts `--url` to run the `@smoke` flows against a deployed environment
+- [ ] `app-driver flow <feature:flow-id> --url <deploy>` runs each `@smoke` flow against the deployed environment
 - [ ] the human has written the allowed production actions into `docs/decisions/` (default: flag-off only)
 
 If any item fails, report the gaps and do not act on production. Design approval is not production authorization.

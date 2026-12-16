@@ -36,7 +36,7 @@ Take screenshots inside `@smoke` tests under `test-results/` or `playwright-repo
 
 Name screens and flows in proofs exactly as `docs/feature-map.md` does.
 
-Use `tools/app-driver` when the project requires it. Otherwise run the local smoke test directly rather than building a second interface to the same flow. This does not replace the driver required by `post-deploy.md` or `automation.md`.
+While working, look at and drive the running app with `tools/app-driver` (`snapshot`, `screenshot`, `console`) rather than throwaway scripts. `flow <feature:flow-id>` runs the matching smoke test, so flows have one definition. When you repeat a manual step, extend the driver (`tooling.md`).
 
 ## Handoff
 

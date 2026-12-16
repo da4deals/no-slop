@@ -7,7 +7,7 @@ Only the human changes `stage` in `docs/merge-policy.json`. Your job is to repor
 ## block → approve
 - [ ] the last 20 merged PRs drew no human review findings that lacked a check
 - [ ] no merged PR was reverted in the last 30 days
-- [ ] `tools/app-driver` and the `@smoke` tests exist and pass in CI
+- [ ] `app-driver doctor` passes, every feature with a screen has a current `How to reach`, and the `@smoke` tests pass in CI
 - [ ] CODEOWNERS is filled in, "Require review from Code Owners" is on, and Actions may approve PRs
 
 ## approve → merge

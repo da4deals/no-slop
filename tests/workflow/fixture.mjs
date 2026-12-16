@@ -19,7 +19,7 @@ export const TSCONFIG = `{
     "types": [],
     "noEmit": true
   },
-  "include": ["src", "e2e", "playwright.config.ts"]
+  "include": ["src", "e2e"]
 }
 `;
 
@@ -177,13 +177,19 @@ export const HTML = `<!doctype html>
 
 export const PLAYWRIGHT_CONFIG = `import { defineConfig } from "@playwright/test";
 
+const appUrl = process.env.APP_URL;
+
 export default defineConfig({
   testDir: "e2e",
-  use: { baseURL: "http://localhost:4173", screenshot: "on" },
-  webServer: {
-    command: "./node_modules/.bin/vite --port 4173 --strictPort",
-    url: "http://localhost:4173",
-  },
+  use: { baseURL: appUrl ?? "http://localhost:4173", screenshot: "on" },
+  ...(appUrl
+    ? {}
+    : {
+        webServer: {
+          command: "./node_modules/.bin/vite --port 4173 --strictPort",
+          url: "http://localhost:4173",
+        },
+      }),
 });
 `;
 

@@ -11,6 +11,7 @@
     "check:quality": "node tools/no-slop/check-quality.mjs",
     "test:tools": "node --test \"tools/**/*.test.mjs\"",
     "test": "vitest run --exclude \"tools/**\" --exclude \"e2e/**\" --exclude \"prototypes/**\"",
+    "dev": "vite",
     "build": "vite build",
     "e2e": "playwright test e2e/ --grep @smoke",
     "security": "npm audit --audit-level=high && gitleaks detect --no-banner",

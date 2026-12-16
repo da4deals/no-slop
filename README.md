@@ -56,7 +56,7 @@ Existing projects: `init` never overwrites files. If it warns about a different 
 | --- | --- |
 | `SKILL.md` | routes to procedures, handoff, events and commands |
 | `references/` | one file per topic; each starts with `Load when:` |
-| `templates/` | copied into a project by `init` (`dot-x` → `.x`): AGENTS.md, CI (verify + merge gate, maintenance), CODEOWNERS, merge policy, configs, docs |
+| `templates/` | copied into a project by `init` (`dot-x` → `.x`): AGENTS.md, CI (verify + merge gate, maintenance), CODEOWNERS, merge policy, configs, docs, `tools/app-driver` |
 | `feature-template/` | used by `new-feature` |
 | `scripts/` | Node 22+, no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each; exit 0 ok / 1 problems / 2 error |
 | `tests/` | `npm install && npm test`: skill scripts, the template lint config and lint rules (not copied into projects) |

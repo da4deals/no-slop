@@ -17,4 +17,4 @@ Rules: one folder per tool; a CLI with `--help`, a README and a `*.test.mjs` (`n
 | `no-slop/check-quality.mjs` | quality ratchet vs docs/quality-baseline.json (verify); `--list`, `--write` |
 | `no-slop/check-drift.mjs` | near-limit files and duplicate blocks (maintenance) |
 | `eslint-rules/` | project lint rules, each with a test |
-| `app-driver/` | not created yet: start the app, open screens, run flows, screenshot, console errors, `--url` |
+| `app-driver/` | drive the running app from one session: doctor, start/stop, open, snapshot, screenshot, console, click, fill, press, flow; `--url`, `--json`, `--dry-run` |
