@@ -3,6 +3,7 @@
 
 - Preserve / exclude: <guarantees and non-goals>
 - On failure: <observable result and state left behind, or not applicable>
+- Alternatives: <options rejected and why, or none>
 
 ## Review
 - Reproduce: <starting state and command or actions; include recovery if data changes>

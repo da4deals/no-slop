@@ -1,5 +1,5 @@
 {
-  "//": "Merge into package.json scripts. gitleaks is installed separately (brew install gitleaks). test:tools needs Node 21+.",
+  "//": "Merge into package.json scripts. gitleaks is installed separately after owner approval. Needs Node 22+.",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
@@ -10,7 +10,7 @@
     "check:feature-map": "node tools/no-slop/check-feature-map.mjs",
     "check:quality": "node tools/no-slop/check-quality.mjs",
     "test:tools": "node --test \"tools/**/*.test.mjs\"",
-    "test": "vitest run --exclude \"tools/**\" --exclude \"e2e/**\"",
+    "test": "vitest run --exclude \"tools/**\" --exclude \"e2e/**\" --exclude \"prototypes/**\"",
     "build": "vite build",
     "e2e": "playwright test e2e/ --grep @smoke",
     "security": "npm audit --audit-level=high && gitleaks detect --no-banner",

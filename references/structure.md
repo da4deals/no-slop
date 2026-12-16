@@ -11,10 +11,11 @@ Load when: creating a file or folder, adding an import, or using a nuanced API.
 | `src/features/<f>/model/` | state and business logic, no UI |
 | `src/features/<f>/api/` | requests through `platform/http` |
 | `src/features/<f>/<f>.test.ts` | the feature's unit tests |
-| `src/features/<f>/FEATURE.md` | flows and invariants |
+| `src/features/<f>/FEATURE.md` | owner-approved contract (purpose, API, flows, invariants) plus agent-maintained navigation and gotchas |
 | `src/shared/` | code used by 2+ features; timer and effect wrappers |
 | `src/platform/` | the only outside-world contact: http, storage, env, logger, flags |
 | `tools/` | project CLIs and lint rules |
+| `prototypes/` | gitignored throwaway sketches; never imported, never merged |
 | `docs/feature-map.md`, `docs/deps.md`, `docs/decisions/NNN-*.md` | map, dependency approvals, ADRs |
 
 ## Imports (dependency-cruiser enforces these)
@@ -37,7 +38,7 @@ No circular imports.
 | setTimeout, setInterval, requestAnimationFrame, requestIdleCallback | shared/; platform/ may use them for its own I/O timeouts and retries. Never use a timer to fix a timing bug; find the cause |
 | useEffect, useLayoutEffect | a hook in shared/ |
 
-Use the wrapper for its specific responsibility. Shared code consumes platform APIs; it is not a second I/O layer. For a new wrapper API, show the repeated failure mode and obtain design approval first. An approved wrapper needs a contract test.
+Use the wrapper for its specific responsibility. Shared code consumes platform APIs; it is not a second I/O layer. For a new wrapper API, write the caller's usage sketch and type signatures first, name the failure mode it prevents (for the first `fetch`, storage access or effect, the lint rule that requires the wrapper is enough), and obtain design approval. An approved wrapper needs a contract test.
 
 ## Moves
 - Create features only with `new-feature`.

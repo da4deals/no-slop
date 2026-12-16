@@ -25,6 +25,14 @@ Owner approval: {{date and reference for the agreed contract}}
 
 - {{failure or boundary → user-visible result and state left behind}}
 
+## How to reach (agent-maintained)
+
+- {{user path to each screen and the app-driver commands that drive it, or none}}
+
+## Gotchas (agent-maintained)
+
+- none
+
 ## Flags (each: name · owner · removal date)
 
 - none

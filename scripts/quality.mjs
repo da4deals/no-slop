@@ -12,11 +12,11 @@ export const LONG_FUNCTION = 30;
 export const METRICS = {
   complexFunctions: {
     what: `functions with cyclomatic complexity above ${HIGH_COMPLEXITY}`,
-    fix: "split the listed complex functions into smaller named functions",
+    fix: "remove the redundant decisions this change added or extract a cohesive responsibility; don't split only to lower the count; if the complexity is essential, show it to the owner, who decides on the baseline",
   },
   longFunctions: {
     what: `functions longer than ${LONG_FUNCTION} lines`,
-    fix: "split the listed long functions into smaller named functions",
+    fix: "remove what the change made redundant or extract a cohesive responsibility; don't split only to lower the count; if the complexity is essential, show it to the owner, who decides on the baseline",
   },
   unusedExports: {
     what: "exports nothing in src/ imports",
@@ -24,7 +24,7 @@ export const METRICS = {
   },
   duplicateBlocks: {
     what: `${DUPLICATE_WINDOW}-line blocks repeated in 2+ places`,
-    fix: "extract the listed blocks; move to src/shared/ only if 2+ features use them",
+    fix: "share a block only if both copies must change together (structure.md → Moves); similar code that evolves independently stays separate",
   },
 };
 

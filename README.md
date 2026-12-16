@@ -4,7 +4,7 @@ A TypeScript/JS engineering workflow for agents. The owner decides what the prod
 
 ## Engineering workflow
 
-Work [one observable outcome at a time](templates/AGENTS.md#engineering-workflow). Trace the current behavior, agree on examples and resolve any owner decision. Demonstrate the gap, fix it, simplify while the test stays green, then verify and review the final change. For a refactor, the same characterization tests must pass before and after.
+Work [one observable outcome at a time](templates/AGENTS.md#engineering-workflow). Trace the current behavior, restate the problem in your own words, agree on examples and resolve any owner decision. Sketch public APIs from the caller's side and settle open design questions with throwaway prototypes rather than abstract plans. Demonstrate the gap, fix it, simplify while the test stays green, then verify and review the final change. For a refactor, the same characterization tests must pass before and after.
 
 ### Example: a conflict that still overwrites an invoice
 
@@ -58,7 +58,7 @@ Existing projects: `init` never overwrites files. If it warns about a different 
 | `references/` | one file per topic; each starts with `Load when:` |
 | `templates/` | copied into a project by `init` (`dot-x` → `.x`): AGENTS.md, CI (verify + merge gate, maintenance), CODEOWNERS, merge policy, configs, docs |
 | `feature-template/` | used by `new-feature` |
-| `scripts/` | Node 18+, no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each; exit 0 ok / 1 problems / 2 error |
+| `scripts/` | Node 22+, no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each; exit 0 ok / 1 problems / 2 error |
 | `tests/` | `npm install && npm test`: skill scripts, the template lint config and lint rules (not copied into projects) |
 
 ```bash

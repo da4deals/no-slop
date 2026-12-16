@@ -27,7 +27,7 @@ An agent may propose or implement a tightening in scope. The owner decides any l
 `no-slop/no-comments` bans comments in `src/`. Allowed forms are `// see docs/decisions/NNN-x.md`, `// see #123`, `// see https://…`, and `/// <reference …>`. Link an existing decision where necessary. Use `docs/decisions/000-template.md` for a new, broader owner decision, not to explain routine code. TODOs and hack notes are not allowed. If you cannot fix the cause now, stop and tell the human.
 
 ## Types
-`tsconfig.strict.json`: strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUnusedLocals`. No `any`. Outside `src/platform/` and tests, lint bans type assertions (`as const` is allowed), `unknown` parameters and return types (except a parameter named `cause` or `error`), `Record<string, unknown>`-style dictionaries and `Reflect.get`. Parse external data in platform/ into typed values.
+`tsconfig.strict.json`: strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUnusedLocals`. No `any`. Outside `src/platform/` and tests, lint bans type assertions (`as const` is allowed), `unknown` parameters and return types (except a parameter named `cause` or `error`), `Record<string, unknown>`-style dictionaries and `Reflect.get`. Parse external data in platform/ into typed values. If correct code seems to need a cast or `unknown` outside platform/, treat it as a design signal: revisit the type or boundary rather than reaching for an escape hatch.
 
 ## Formatting
 Prettier owns formatting: `./node_modules/.bin/prettier --write <files>`. Never hand-format code.

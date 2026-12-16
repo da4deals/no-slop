@@ -14,8 +14,8 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 | When | Procedure |
 | --- | --- |
 | Investigating | Read the caller, state owner, effects, tests and any relevant feature contract or decision. For new features use `/no-slop new-feature` to draft the contract and map row, not to start implementation. |
-| Defining outcomes | Write the change brief in the task or existing PR template. Example: given invoice 42 for $10, saving 42 for $20 returns a conflict and rereading 42 still yields $10. Checking just the conflict would miss an overwrite. |
-| Choosing a design | Check actual effects and `planRequired` in `docs/merge-policy.json`. For an owner decision use the new feature contract for its own API or `docs/decisions/000-template.md` for a broader decision. Wait for scoped approval. Routine work needs neither. |
+| Defining outcomes | Restate the problem in your own words first. Write the change brief in the task or existing PR template. Example: given invoice 42 for $10, saving 42 for $20 returns a conflict and rereading 42 still yields $10. Checking just the conflict would miss an overwrite. |
+| Choosing a design | Sketch the API from the caller's side; settle open technical questions with 2–3 prototypes in `prototypes/` and screenshots or measurements. Check actual effects and `planRequired` in `docs/merge-policy.json`. For an owner decision use the new feature contract for its own API or `docs/decisions/000-template.md` for a broader decision. Wait for scoped approval. Routine work needs neither. |
 | Locating code | `references/structure.md` for imports and wrappers. Reuse an approved capability in scope before building another. A missing wrapper is a design decision, not permission to add a layer. |
 | Testing or simplifying | `references/testing.md` for the first failing case, characterization, property tests and controlled retirement. Use the smallest real boundary that exposes a wrong outcome. |
 | Verifying | `references/verification.md` for evidence by change type. `verify:setup` is not product verification. Inspect the actual cases and effects on the final revision. |
@@ -41,7 +41,7 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 For a local task give the status, observed results, reproduction steps and any open decision or missing proof. Keep a small handoff short. For a PR use `.github/pull_request_template.md` (source: `templates/dot-github/pull_request_template.md`). Carry the original examples forward; don't rewrite acceptance criteria to match the result.
 
 - `criteria`: one line per `ACn`, with one `→` between the example and the named check plus observed result. Include before and after for a fix. A path alone isn't proof.
-- `plan`: `none` or the path of the relevant approved decision or feature contract. Link related records rather than duplicating the decision.
+- `plan`: `none` or the path of the relevant approved decision or feature contract, never a temporary execution plan in `docs/plans/`. Link related records rather than duplicating the decision.
 - `ran` and `files`: actual commands and results; paths to supporting screenshots, video or statecharts where relevant.
 - `tests added` and `tests changed`: names; for changed expectations include the reason and independent evidence.
 - `deps` and `new checks`: versions, scope and approval; rules or APIs and violations addressed.
@@ -51,7 +51,7 @@ The merge gate checks structure and paths, not the validity of evidence or appro
 
 ## Knowledge (loop 4)
 
-Record agreed product behavior in `FEATURE.md`, indexed by `docs/feature-map.md`; lasting design decisions in the relevant contract or `docs/decisions/`; incidents in `docs/incidents/`. Capture behavioral defects in regression tests. Use `references/enforcement.md` for recurring mistakes. Don't create a parallel task diary or turn a one-off correction into a global rule.
+Record agreed product behavior in `FEATURE.md`, indexed by `docs/feature-map.md`, and keep its `How to reach` and `Gotchas` sections current as you work; lasting design decisions in the relevant contract or `docs/decisions/`; incidents in `docs/incidents/`. Capture behavioral defects in regression tests. Use `references/enforcement.md` for recurring mistakes. Don't create a parallel task diary or turn a one-off correction into a global rule.
 
 ## Commands
 
@@ -63,4 +63,4 @@ Record agreed product behavior in `FEATURE.md`, indexed by `docs/feature-map.md`
 | `/no-slop audit` | Apply the review across the repo plus `check-quality.mjs --list`. Look for workarounds, deprecated or dead code, duplicates and patterns likely to spread. Rank by impact and recurrence; distinguish advisory findings. |
 | `/no-slop maintain` | `references/maintenance.md` |
 
-Scripts: Node 18+, no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each. Exit codes: 0 = ok, 1 = problems found (for `merge-gate`: blocked), 2 = run error (for `stop-verify`: verify red).
+Scripts: Node 22+ (the template's `.nvmrc`; `test:tools` and dependency-cruiser need it), no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each. Exit codes: 0 = ok, 1 = problems found (for `merge-gate`: blocked), 2 = run error (for `stop-verify`: verify red).

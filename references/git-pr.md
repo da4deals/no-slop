@@ -15,7 +15,7 @@ Load when: committing, opening or updating a PR, answering review comments, or m
 
 ## Reviewing a change
 1. Start with the request and approved contract. Derive a case that could expose a false success. For example, when two invoices have the same amount, verify which ID changed, not just how many changed. Reproduce the result independently of the author's summary. Report any evidence you couldn't obtain.
-2. Inspect the diff, including changed tests. Check the failure path, state owner, compatibility, dependency scope and code that can be removed. Name a concrete consequence and reproducer for each defect. Label suggestions separately; don't invent a check to justify one.
+2. Inspect the diff, including changed tests. Check the failure path, state owner, compatibility, dependency scope and code that can be removed. Name a concrete consequence and reproducer for each defect. Label suggestions separately; don't invent a check to justify one. Review code, prototypes and observed behavior rather than plan prose; a risk without a plausible reproducer is a question, not a finding.
 3. A missed guarantee goes back to a regression test. A new product requirement goes to the owner. After edits, recheck the original examples and counterexample on the final revision. A self-review cannot stand in for required human review.
 
 ## Merge gate (CI: `.github/workflows/verify.yml`)

@@ -121,6 +121,7 @@ export default tseslint.config(
       "coverage/**",
       "node_modules/**",
       "tools/**",
+      "prototypes/**",
       "*.config.*",
       ".dependency-cruiser.cjs",
     ],

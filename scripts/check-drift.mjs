@@ -36,7 +36,7 @@ const result = { large, duplicates };
 if (flags.json) console.log(JSON.stringify(result, null, 2));
 else if (large.length || duplicates.length) {
   console.log("check-drift: drift found");
-  for (const l of large) console.log(`  x ${l.file}: ${l.lines} lines (limit ${maxLines}) - split before it hits the limit`);
-  for (const d of result.duplicates) console.log(`  x duplicate ${windowSize}+ lines: ${d} - extract, or move to shared/ if 2+ features use it`);
+  for (const l of large) console.log(`  x ${l.file}: ${l.lines} lines (limit ${maxLines}) - check for unrelated responsibilities; proximity alone does not require a split`);
+  for (const d of result.duplicates) console.log(`  x duplicate ${windowSize}+ lines: ${d} - share only if both copies must change together (structure.md → Moves)`);
 } else console.log("check-drift: ok");
 process.exit(large.length || duplicates.length ? 1 : 0);
