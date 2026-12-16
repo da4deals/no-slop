@@ -4,7 +4,7 @@ Start empty. Add one row per direct declaration to the table below, without blan
 
 Types: `dep` = dependencies, `dev` = devDependencies, `optional` = optionalDependencies, `peer` = peerDependencies. A package in two categories needs two rows. No ranges, aliases or tags. Remove the matching row when retiring a declaration. Only the owner changes the limit, which counts `dependencies` only.
 
-The template uses typescript, eslint, typescript-eslint, prettier, dependency-cruiser, vitest, vite and @playwright/test as development tools. These names do not grant approval. Review the exact versions and scopes with the owner before installation.
+The template uses typescript, eslint, typescript-eslint, prettier, dependency-cruiser, vitest, vite and @playwright/test as development tools. Its CI also downloads gitleaks and uses GitHub Actions (checkout, setup-node, upload-artifact), pinned by checksum and commit SHA. These names do not grant approval. Review the exact versions and scopes with the owner before installation; CI tools need the same approval, recorded in a decision rather than this table.
 
 limit: 15
 

@@ -19,7 +19,7 @@ Load when: committing, opening or updating a PR, answering review comments, or m
 3. A missed guarantee goes back to a regression test. A new product requirement goes to the owner. After edits, recheck the original examples and counterexample on the final revision. A self-review cannot stand in for required human review.
 
 ## Merge gate (CI: `.github/workflows/verify.yml`)
-CI runs verify, then `merge-gate.mjs` taken from the base branch, using the base branch's `docs/merge-policy.json`. Neither can be changed by the PR under review.
+CI runs two jobs. `verify` runs the PR's code with a read-only token and no stored credentials. `gate` then runs `merge-gate.mjs` taken from the base branch, using the base branch's `docs/merge-policy.json`, without executing PR code; only this job can label or approve. A PR can still edit `.github/workflows/`, so the guarantee depends on CODEOWNERS review for `.github/` and branch protection requiring both checks.
 
 | Decision | When | What happens |
 | --- | --- | --- |

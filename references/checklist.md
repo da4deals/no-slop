@@ -10,12 +10,12 @@ Load when: after `init`, or when asked what setup is missing. Check each item ag
 - [ ] packages installed with `--save-exact`; `typescript` inside the approved `typescript-eslint` version's peer range; `node tools/no-slop/check-deps.mjs` passes; lockfile reviewed and committed; `.npmrc` present
 - [ ] `tsconfig.json` extends `tsconfig.strict.json`
 - [ ] `eslint.config.mjs` and `.dependency-cruiser.cjs` at the root
-- [ ] `.gitignore` covers `.env` and `artifacts/`; `.env.example` exists
-- [ ] gitleaks installed (`brew install gitleaks`)
+- [ ] `.gitignore` covers `.env`, `artifacts/` and `prototypes/`; `.env.example` and `.prettierignore` exist
+- [ ] gitleaks approved with the toolchain and installed locally; CI pins its version and checksum, and pins GitHub Actions by commit SHA
 - [ ] `npm run verify:setup` passes; report setup only, not product verification
 - [ ] Stop hook in `.claude/settings.json` fires
 - [ ] `.github/workflows/verify.yml` and `maintenance.yml` present; `.nvmrc` matches your Node version
-- [ ] `main` protected: require the `verify` check, PRs only, squash merge
+- [ ] `main` protected: require the `verify` and `gate` checks, PRs only, squash merge
 - [ ] CODEOWNERS: `OWNER` replaced; "Require review from Code Owners" on
 - [ ] `docs/merge-policy.json` high/medium/low and `planRequired` globs match this repo's real auth, payment, schema and migration paths; `stage` is `block`
 

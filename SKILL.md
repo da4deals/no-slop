@@ -31,7 +31,7 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 | Setup tools, third-party packages, upgrades, copied code, expanded use or a failed dependency check | `references/dependencies.md` for ownership, proposal and register migration. Verify, propose and wait for approval. |
 | Secrets, env, auth, permissions, payments, migrations, user input | `references/security.md` |
 | Repeated manual work | `references/tooling.md`. Keep a simple command unless a tool earns its maintenance cost. |
-| Stop hook blocks or a command cannot run | Investigate the failure. A hook that stops retrying does not mean verification passed. Report unresolved errors under `unverified`. |
+| Stop hook blocks or a command cannot run | Investigate the failure. While waiting for the owner or unable to finish, start a line with `awaiting decision` or `incomplete` and keep the failure in the handoff; the hook then lets you stop. A hook that stops retrying does not mean verification passed. Report unresolved errors under `unverified`. |
 | Deploy or incident (loop 2) | `references/post-deploy.md` |
 | Scheduled maintenance (loop 3) | `references/maintenance.md` |
 | Requested change in autonomy | `references/automation.md` |

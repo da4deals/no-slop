@@ -10,8 +10,10 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -30,7 +32,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh label create maintenance --force >/dev/null
-          n=$(gh issue list --label maintenance --state open --json number --jq '.[0].number')
-          if [ -n "$n" ]; then gh issue comment "$n" --body-file /tmp/report.md
-          else gh issue create --title "maintenance: findings $(date -u +%F)" --label maintenance --body-file /tmp/report.md; fi
+          gh label create maintenance --force --repo "$GITHUB_REPOSITORY" >/dev/null
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --label maintenance --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body-file /tmp/report.md
+          else gh issue create --repo "$GITHUB_REPOSITORY" --title "maintenance: findings $(date -u +%F)" --label maintenance --body-file /tmp/report.md; fi

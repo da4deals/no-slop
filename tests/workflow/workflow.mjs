@@ -38,11 +38,18 @@ function write(files) {
   }
 }
 
-function stopHook() {
+function stopHook(lastMessage = "") {
   rmSync(join(root, ".git/no-slop-stop-blocks"), { force: true });
   rmSync(join(root, ".git/no-slop-verified"), { force: true });
-  return tool("stop-verify.mjs", "--root", root);
+  return sh(process.execPath, [join(root, "tools/no-slop/stop-verify.mjs"), "--root", root], {
+    input: JSON.stringify({ hook_event_name: "Stop", last_assistant_message: lastMessage }),
+  });
 }
+
+const prettier = (...paths) => {
+  const result = sh(join(root, "node_modules/.bin/prettier"), ["--write", ...paths]);
+  assert.equal(result.status, 0, result.out);
+};
 
 function branch(name, from = "main") {
   git("checkout", "-q", from);
@@ -117,6 +124,7 @@ describe("no-slop workflow on a fresh TypeScript web project", { concurrency: fa
     assert.equal(install.status, 0, install.out);
     const rows = Object.entries(fx.TOOLCHAIN).map(([name, [version, scope]]) => `| ${name} | dev | ${version} | ${scope} | approved 2026-12-13 #1 |`);
     write({ "docs/deps.md": `${read("docs/deps.md")}${rows.join("\n")}\n` });
+    prettier("tsconfig.json");
     commit("chore: install no-slop and approved toolchain");
     const setup = npm("verify:setup");
     assert.equal(setup.status, 0, setup.out);
@@ -133,13 +141,16 @@ describe("no-slop workflow on a fresh TypeScript web project", { concurrency: fa
     assert.match(map.out, /invoices\.test\.ts/);
   });
 
-  it("the Stop hook lets the agent stop at the contract approval checkpoint", SLOW, () => {
-    const result = stopHook();
+  it("the Stop hook lets the agent stop at the contract approval checkpoint, but not claim done", SLOW, () => {
+    const done = stopHook("Drafted the invoices feature. Ready for review.");
+    assert.equal(done.status, 2, "a red tree must not be handed off as ready");
+    assert.match(done.out, /awaiting decision/);
+    const waiting = stopHook("awaiting decision: approve the invoices contract in src/features/invoices/FEATURE.md?");
     assert.equal(
-      result.status,
+      waiting.status,
       0,
       "AGENTS.md step 3 says to draft FEATURE.md with new-feature and wait for owner approval, but the Stop hook blocks " +
-        `that stop because the draft is incomplete:\n${result.out.split("\n").slice(-6).join("\n")}`,
+        `that stop because the draft is incomplete:\n${waiting.out.split("\n").slice(-6).join("\n")}`,
     );
   });
 
@@ -169,6 +180,7 @@ describe("no-slop workflow on a fresh TypeScript web project", { concurrency: fa
       "playwright.config.ts": fx.PLAYWRIGHT_CONFIG,
       "e2e/invoices.spec.ts": fx.SMOKE,
     });
+    prettier("src", "e2e", "index.html", "playwright.config.ts");
     const noBaseline = npm("check:quality");
     assert.equal(noBaseline.status, 1);
     assert.match(noBaseline.out, /no docs\/quality-baseline\.json/);
@@ -333,11 +345,11 @@ describe("rules and tool messages agree", { concurrency: false }, () => {
     const result = mutate(
       {
         "src/features/invoices/model/category.ts": complex,
-        "src/features/invoices/category.test.ts": 'import { expect, it } from "vitest";\nimport { category } from "./model/category";\nit("labels amounts", () => expect(category(5)).toBe("small"));\n',
+        "src/features/invoices/category.test.ts": 'import { expect, it } from "vitest";\nimport { category } from "./model/category";\nit("labels amounts", () => {\n  expect(category(5)).toBe("small");\n});\n',
       },
       () => ({ lint: sh(join(root, "node_modules/.bin/eslint"), ["src"]), quality: npm("check:quality") }),
     );
-    assert.equal(result.lint.status, 0, "complexity 6 is within the documented lint limit of 10");
+    assert.equal(result.lint.status, 0, `complexity 6 is within the documented lint limit of 10:\n${result.lint.out}`);
     assert.equal(result.quality.status, 1);
     assert.doesNotMatch(
       result.quality.out,

@@ -5,16 +5,18 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -22,48 +24,65 @@ jobs:
       - name: install gitleaks
         run: |
           curl -sSfL -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          echo "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba  /tmp/gitleaks.tgz" | sha256sum -c -
           tar -xzf /tmp/gitleaks.tgz -C /usr/local/bin gitleaks
       - run: ./node_modules/.bin/playwright install --with-deps chromium
-      - id: verify
-        run: npm run verify
-        continue-on-error: true
+      - run: npm run verify
       - name: upload evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: evidence
           path: |
             test-results/
             playwright-report/
           if-no-files-found: ignore
+
+  gate:
+    needs: verify
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
       - name: merge gate
-        if: github.event_name == 'pull_request'
         id: gate
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+          VERIFY: ${{ needs.verify.result == 'success' && 'passed' || 'failed' }}
         run: |
           printf '%s' "$PR_BODY" > /tmp/pr-body.md
-          mkdir -p /tmp/gate && git archive "origin/${{ github.base_ref }}" tools/no-slop | tar -x -C /tmp/gate
-          node /tmp/gate/tools/no-slop/merge-gate.mjs . --base origin/${{ github.base_ref }} --body /tmp/pr-body.md --verify ${{ steps.verify.outcome == 'success' && 'passed' || 'failed' }}
+          mkdir -p /tmp/gate && git archive "origin/$BASE_REF" tools/no-slop | tar -x -C /tmp/gate
+          node /tmp/gate/tools/no-slop/merge-gate.mjs . --base "origin/$BASE_REF" --body /tmp/pr-body.md --verify "$VERIFY"
       - name: label risk
-        if: github.event_name == 'pull_request' && steps.gate.outputs.risk != ''
+        if: steps.gate.outputs.risk != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          RISK: ${{ steps.gate.outputs.risk }}
         run: |
-          gh label create "risk:${{ steps.gate.outputs.risk }}" --force >/dev/null
-          gh pr edit ${{ github.event.pull_request.number }} --remove-label risk:low,risk:medium,risk:high >/dev/null 2>&1 || true
-          gh pr edit ${{ github.event.pull_request.number }} --add-label "risk:${{ steps.gate.outputs.risk }}"
+          gh label create "risk:$RISK" --force --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label risk:low,risk:medium,risk:high >/dev/null 2>&1 || true
+          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label "risk:$RISK"
       - name: auto-approve
         if: steps.gate.outputs.decision == 'auto-approve' || steps.gate.outputs.decision == 'auto-merge'
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          gh pr review ${{ github.event.pull_request.number }} --approve --body "merge-gate: low risk, evidence complete"
+          gh pr review "$PR" --repo "$GITHUB_REPOSITORY" --approve --body "merge-gate: low risk, evidence complete"
       - name: auto-merge
         if: steps.gate.outputs.decision == 'auto-merge'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh pr merge ${{ github.event.pull_request.number }} --auto --squash
-      - name: fail if verify failed
-        if: steps.verify.outcome != 'success'
-        run: exit 1
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --auto --squash

@@ -66,18 +66,20 @@ test("template lint: module mocking is banned in tests", async () => {
   assert.ok(out["src/features/a/a.test.ts"].includes("no-restricted-syntax"), out["src/features/a/a.test.ts"].join());
 });
 
-test("template lint: shared owns scheduling, platform owns I/O", async () => {
+test("template lint: shared owns scheduling, platform owns I/O and its timeouts", async () => {
   const out = await lint({
     "src/shared/io.ts": "export const load = () => fetch('/data');\nconsole.log('data');\n",
     "src/shared/delay.ts": "export const delay = () => setTimeout(() => undefined, 10);\n",
     "src/platform/http.ts": "export const load = () => fetch('/data');\n",
     "src/platform/delay.ts": "export const delay = () => setTimeout(() => undefined, 10);\n",
+    "src/platform/effect.ts": "import { useEffect } from 'react';\nexport const use = useEffect;\n",
   });
   assert.ok(out["src/shared/io.ts"].includes("no-restricted-globals"));
   assert.ok(out["src/shared/io.ts"].includes("no-console"));
   assert.deepEqual(out["src/shared/delay.ts"], []);
   assert.deepEqual(out["src/platform/http.ts"], []);
-  assert.ok(out["src/platform/delay.ts"].includes("no-restricted-globals"));
+  assert.deepEqual(out["src/platform/delay.ts"], []);
+  assert.ok(out["src/platform/effect.ts"].includes("no-restricted-imports"), out["src/platform/effect.ts"].join());
 });
 
 test("template lint: JS features and browser tests receive the relevant rules", async () => {

@@ -51,13 +51,13 @@ For packages, compare an owned solution with the exact candidate, including lice
 
 Each feature with a screen needs at least one observable flow. For each mapped flow run a Playwright test under `e2e/` titled with `@smoke [feature:flow-id]`. Assert the outcome and zero console errors, capture screenshots and include video for animations and transitions. Matching a title does not prove the assertion.
 
-Compose features in `src/app/` through `index.ts`. Features never import one another or app code. Use `src/platform/` for I/O, env, logging, flags and parsing external data. Use `src/shared/` for timers and effects. Implement an approved wrapper with a contract test; propose missing contracts first. No inline disables or explanatory comments in `src/`; link decisions using `// see docs/decisions/NNN-x.md`.
+Compose features in `src/app/` through `index.ts`. Features never import one another or app code. Use `src/platform/` for I/O, env, logging, flags and parsing external data. Use `src/shared/` for timers and effects; `src/platform/` schedules its own I/O timeouts and retries. Implement an approved wrapper with a contract test; propose missing contracts first. No inline disables or explanatory comments in `src/`; link decisions using `// see docs/decisions/NNN-x.md`.
 
 ## Review and handoff
 
 1. **Review behavior first.** Start from the original request, not the implementation summary. Check every example and preserved guarantee. Try a counterexample where the obvious assertion could pass despite a wrong result. A new requirement goes to the owner; a missed requirement goes back to a failing test.
 2. **Review the diff.** Inspect state ownership, failure paths, public contracts, dependency scope, weakened tests and deletable complexity. Keep one purpose. Call self-review what it is. For high-risk work the human reviewer must also check the implementation against an example they derive from the contract, even after design approval.
-3. **Hand off.** Report `no change needed` with evidence, `awaiting decision` with the question, `incomplete` with the gap, or `ready for review` with reproducible results. Map each `ACn` to actual observations, including before/after for a fix. Include review performed and material data or recovery implications. For PRs use `.github/pull_request_template.md`; list missing proof under `unverified`. Only the owner can mark work `accepted`.
+3. **Hand off.** Start with the status on its own line: report `no change needed` with evidence, `awaiting decision` with the question, `incomplete` with the gap, or `ready for review` with reproducible results. Map each `ACn` to actual observations, including before/after for a fix. Include review performed and material data or recovery implications. For PRs use `.github/pull_request_template.md`; list missing proof under `unverified`. Only the owner can mark work `accepted`.
 
 Capture corrections proportionately: regression test for behavior, feature contract for agreed intent, type or approved API for invalid states. Only introduce a separate tested rule for a recurring pattern that can be detected reliably.
 

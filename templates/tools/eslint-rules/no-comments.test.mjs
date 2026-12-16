@@ -14,10 +14,22 @@ new RuleTester().run("no-comments", rule, {
     "#!/usr/bin/env node\nconst a = 1;",
   ],
   invalid: [
-    { code: "// increment counter\nconst a = 1;", errors: [{ messageId: "noComment" }] },
+    {
+      code: "// increment counter\nconst a = 1;",
+      errors: [{ messageId: "noComment" }],
+    },
     { code: "const a = 1; /* why */", errors: [{ messageId: "noComment" }] },
-    { code: "// see docs/decisions/007.md because it is hard\nconst a = 1;", errors: [{ messageId: "noComment" }] },
-    { code: "// eslint-disable-next-line no-console\nconsole.log(1);", errors: [{ messageId: "noComment" }] },
-    { code: "// shortcut(#12): no currency yet\nconst a = 1;", errors: [{ messageId: "noComment" }] },
+    {
+      code: "// see docs/decisions/007.md because it is hard\nconst a = 1;",
+      errors: [{ messageId: "noComment" }],
+    },
+    {
+      code: "// eslint-disable-next-line no-console\nconsole.log(1);",
+      errors: [{ messageId: "noComment" }],
+    },
+    {
+      code: "// shortcut(#12): no currency yet\nconst a = 1;",
+      errors: [{ messageId: "noComment" }],
+    },
   ],
 });

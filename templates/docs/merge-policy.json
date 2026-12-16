@@ -21,6 +21,7 @@
     "package.json",
     "docs/deps.md",
     ".npmrc",
+    ".prettierignore",
     "AGENTS.md",
     "CLAUDE.md"
   ],

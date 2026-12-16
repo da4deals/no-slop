@@ -5,6 +5,7 @@
 /docs/deps.md OWNER
 /package.json OWNER
 /.npmrc OWNER
+/.prettierignore OWNER
 /eslint.config.mjs OWNER
 /tsconfig*.json OWNER
 /.dependency-cruiser.cjs OWNER

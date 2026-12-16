@@ -1,0 +1,5 @@
+# Installed copies of the no-slop skill; update them by copying, not formatting.
+tools/no-slop/
+# Records parsed by no-slop checks; Prettier would realign whole tables on every row change.
+*.md
+prototypes/

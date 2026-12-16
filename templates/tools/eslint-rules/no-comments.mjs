@@ -6,7 +6,10 @@ const ALLOWED = [
 export default {
   meta: {
     type: "problem",
-    docs: { description: "Bans comments in product code, except a bare link to an ADR or an issue." },
+    docs: {
+      description:
+        "Bans comments in product code, except a bare link to an ADR or an issue.",
+    },
     schema: [],
     messages: {
       noComment:
