@@ -1,0 +1,348 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import * as fx from "./fixture.mjs";
+
+const skill = fileURLToPath(new URL("../..", import.meta.url));
+const keep = process.env.NO_SLOP_KEEP === "1";
+const root = mkdtempSync(join(tmpdir(), "no-slop-workflow-"));
+const { FORCE_COLOR: _color, ...inherited } = process.env;
+const env = { ...inherited, CI: "1", NO_COLOR: "1" };
+const plain = (text) => text.replace(/\x1B\[[0-9;]*m/g, "");
+const SLOW = { timeout: 600_000 };
+
+function sh(command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: root, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, ...options });
+  if (result.error) throw result.error;
+  return { status: result.status, out: plain(`${result.stdout}\n${result.stderr}`) };
+}
+
+const git = (...args) => {
+  const result = sh("git", args);
+  assert.equal(result.status, 0, result.out);
+  return result.out.trim();
+};
+const npm = (...args) => sh("npm", ["run", ...args]);
+const tool = (name, ...args) => sh(process.execPath, [join(root, "tools/no-slop", name), ...args]);
+const skillScript = (name, ...args) => sh(process.execPath, [join(skill, "scripts", name), ...args]);
+const read = (path) => readFileSync(join(root, path), "utf8");
+
+function write(files) {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+}
+
+function stopHook() {
+  rmSync(join(root, ".git/no-slop-stop-blocks"), { force: true });
+  rmSync(join(root, ".git/no-slop-verified"), { force: true });
+  return tool("stop-verify.mjs", "--root", root);
+}
+
+function branch(name, from = "main") {
+  git("checkout", "-q", from);
+  git("checkout", "-q", "-B", name);
+}
+
+function commit(message) {
+  git("add", "-A");
+  git("commit", "-q", "-m", message);
+}
+
+function gate(body, verify = "passed") {
+  const file = join(root, "..", `${Date.now()}-pr.md`);
+  writeFileSync(file, body);
+  const result = tool("merge-gate.mjs", root, "--body", file, "--verify", verify, "--json");
+  rmSync(file);
+  return { status: result.status, ...JSON.parse(result.out.slice(result.out.indexOf("{"))) };
+}
+
+function mutate(files, check) {
+  branch("guard", "feat/invoices");
+  write(files);
+  try {
+    return check();
+  } finally {
+    git("reset", "-q", "--hard");
+    git("clean", "-qfd");
+  }
+}
+
+const gitleaks = spawnSync("gitleaks", ["version"]).status === 0;
+
+before(() => {
+  git("init", "-q", "-b", "main");
+  git("config", "user.email", "workflow@example.invalid");
+  git("config", "user.name", "workflow");
+  write({ "package.json": `${JSON.stringify({ name: "workflow-app", private: true, type: "module" }, null, 2)}\n` });
+});
+
+after(() => {
+  if (keep) console.log(`fixture kept at ${root}`);
+  else rmSync(root, { recursive: true, force: true });
+});
+
+describe("no-slop workflow on a fresh TypeScript web project", { concurrency: false }, () => {
+  it("init installs the constitution, tools and layout without overwriting", () => {
+    const result = skillScript("init.mjs", root);
+    assert.equal(result.status, 0, result.out);
+    assert.equal(read("AGENTS.md"), readFileSync(join(skill, "templates/AGENTS.md"), "utf8"));
+    for (const path of ["tools/no-slop/merge-gate.mjs", ".claude/settings.json", "docs/merge-policy.json", "src/features/.gitkeep"]) {
+      assert.doesNotThrow(() => read(path), path);
+    }
+  });
+
+  it("the Stop hook lets the agent stop while tool approval is pending after init", () => {
+    const result = stopHook();
+    assert.equal(
+      result.status,
+      0,
+      "AGENTS.md requires owner approval before installing tools, but the Stop hook returns 2 ('the work is not finished') " +
+        `and pushes the agent to keep working. Diagnostic given to the agent:\n${result.out}`,
+    );
+  });
+
+  it("the owner-approved toolchain installs at exact versions and verify:setup passes", SLOW, () => {
+    const pkg = JSON.parse(read("package.json"));
+    pkg.scripts = JSON.parse(read("package.scripts.json")).scripts;
+    write({ "package.json": `${JSON.stringify(pkg, null, 2)}\n`, "tsconfig.json": fx.TSCONFIG });
+    rmSync(join(root, "package.scripts.json"));
+    const specs = Object.entries(fx.TOOLCHAIN).map(([name, [version]]) => `${name}@${version}`);
+    const install = sh("npm", ["install", "--save-dev", "--save-exact", "--no-audit", "--no-fund", ...specs]);
+    assert.equal(install.status, 0, install.out);
+    const rows = Object.entries(fx.TOOLCHAIN).map(([name, [version, scope]]) => `| ${name} | dev | ${version} | ${scope} | approved 2026-12-13 #1 |`);
+    write({ "docs/deps.md": `${read("docs/deps.md")}${rows.join("\n")}\n` });
+    commit("chore: install no-slop and approved toolchain");
+    const setup = npm("verify:setup");
+    assert.equal(setup.status, 0, setup.out);
+  });
+
+  it("new-feature drafts a contract that the map check rejects until it is filled in", () => {
+    branch("feat/invoices");
+    const created = tool("new-feature.mjs", "invoices", root);
+    assert.equal(created.status, 0, created.out);
+    const map = tool("check-feature-map.mjs", root);
+    assert.equal(map.status, 1);
+    assert.match(map.out, /FEATURE\.md: complete the feature contract/);
+    assert.match(map.out, /fill in screens and flows/);
+    assert.match(map.out, /invoices\.test\.ts/);
+  });
+
+  it("the Stop hook lets the agent stop at the contract approval checkpoint", SLOW, () => {
+    const result = stopHook();
+    assert.equal(
+      result.status,
+      0,
+      "AGENTS.md step 3 says to draft FEATURE.md with new-feature and wait for owner approval, but the Stop hook blocks " +
+        `that stop because the draft is incomplete:\n${result.out.split("\n").slice(-6).join("\n")}`,
+    );
+  });
+
+  it("the first behavioral test fails on the intended assertion, not on setup", SLOW, () => {
+    write({
+      "src/features/invoices/FEATURE.md": fx.CONTRACT,
+      "docs/feature-map.md": read("docs/feature-map.md").replace(/^\| invoices \|.*$/m, fx.MAP_ROW),
+      "src/features/invoices/invoices.test.ts": fx.UNIT_TEST,
+      "src/features/invoices/model/book.ts": fx.BUGGY_BOOK,
+      "src/features/invoices/index.ts": fx.MODEL_INDEX,
+    });
+    const red = npm("check:feature-map", "--", "--run", "unit");
+    assert.equal(red.status, 1, red.out);
+    assert.match(red.out, /expected 20 to be 10/);
+    assert.match(red.out, /1 failed \| 1 passed/);
+  });
+
+  it("the fix, screen, app wiring and smoke flows pass verify:fast with an approved baseline", SLOW, () => {
+    for (const keepFile of ["model", "ui", "api"]) rmSync(join(root, "src/features/invoices", keepFile, ".gitkeep"), { force: true });
+    rmSync(join(root, "src/app/.gitkeep"), { force: true });
+    write({
+      "src/features/invoices/model/book.ts": fx.FIXED_BOOK,
+      "src/features/invoices/ui/invoice-list.ts": fx.UI,
+      "src/features/invoices/index.ts": fx.FEATURE_INDEX,
+      "src/app/main.ts": fx.APP,
+      "index.html": fx.HTML,
+      "playwright.config.ts": fx.PLAYWRIGHT_CONFIG,
+      "e2e/invoices.spec.ts": fx.SMOKE,
+    });
+    const noBaseline = npm("check:quality");
+    assert.equal(noBaseline.status, 1);
+    assert.match(noBaseline.out, /no docs\/quality-baseline\.json/);
+    assert.equal(tool("check-quality.mjs", root, "--write").status, 0);
+    const fast = npm("verify:fast");
+    assert.equal(fast.status, 0, fast.out.split("\n").slice(-30).join("\n"));
+    commit("feat(invoices): reject duplicate numbers without overwriting");
+  });
+
+  it("browser smoke evidence exists for every mapped flow", SLOW, () => {
+    const browser = sh(join(root, "node_modules/.bin/playwright"), ["install", "chromium"]);
+    assert.equal(browser.status, 0, browser.out);
+    const smoke = npm("check:feature-map", "--", "--run", "smoke");
+    assert.equal(smoke.status, 0, smoke.out);
+    assert.match(smoke.out, /\[invoices:save-invoice\]/);
+    assert.match(smoke.out, /\[invoices:reject-duplicate\]/);
+  });
+
+  it("full verify passes on a fresh install with one correct feature", SLOW, () => {
+    const verify = npm("verify");
+    const tail = verify.out.split("\n").slice(-40).join("\n");
+    if (!gitleaks && /gitleaks: (command )?not found/.test(verify.out)) {
+      console.log("# gitleaks is not installed: every verify step before the secret scan passed");
+      return;
+    }
+    assert.equal(verify.status, 0, `npm run verify failed on template-installed files:\n${tail}`);
+  });
+
+  it("the merge gate sends the feature PR to a human while stage is block", () => {
+    const result = gate(fx.prBody({ criteria: [fx.AC1], plan: "src/features/invoices/FEATURE.md", testsAdded: "invoices.test.ts, e2e/invoices.spec.ts" }));
+    assert.equal(result.decision, "human-review", JSON.stringify(result, null, 2));
+    assert.deepEqual(result.blocked, []);
+    assert.ok(result.human.some((reason) => /stage "block"/.test(reason)));
+    assert.ok(result.human.some((reason) => /FEATURE\.md is new in this PR/.test(reason)));
+  });
+
+  it("after the owner merges and raises stage to approve, a low-risk fix is auto-approved", () => {
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--ff-only", "feat/invoices");
+    const policy = JSON.parse(read("docs/merge-policy.json"));
+    write({ "docs/merge-policy.json": `${JSON.stringify({ ...policy, stage: "approve" }, null, 2)}\n` });
+    commit("chore: owner raises stage to approve");
+    branch("fix/invoices-third");
+    write({
+      "src/features/invoices/invoices.test.ts": fx.UNIT_TEST.replace(
+        /\n}\);\n$/,
+        "\n\n  it(\"keeps three different numbers\", () => {\n    const book = createInvoiceBook();\n    book.save(1, 1);\n    book.save(2, 2);\n    expect(book.save(3, 3)).toBe(\"saved\");\n    expect(book.entries()).toHaveLength(3);\n  });\n});\n",
+      ),
+    });
+    commit("test(invoices): cover three numbers");
+    const result = gate(fx.prBody({ criteria: ["AC1 three different numbers are kept → invoices.test.ts / keeps three different numbers: passed"], testsAdded: "keeps three different numbers" }));
+    assert.equal(result.decision, "auto-approve", JSON.stringify(result, null, 2));
+    assert.equal(result.risk, "low");
+    git("checkout", "-q", "main");
+    git("reset", "-q", "--hard", "HEAD~1");
+    git("branch", "-q", "-f", "feat/invoices", "main");
+  });
+});
+
+describe("guards reject slop on the feature branch", { concurrency: false }, () => {
+  const lint = () => sh(join(root, "node_modules/.bin/eslint"), ["src", "e2e", "--max-warnings=0"]);
+  const ui = "src/features/invoices/ui/invoice-list.ts";
+
+  it("an explanatory comment fails lint", () => {
+    const result = mutate({ [ui]: `// render the list\n${fx.UI}` }, lint);
+    assert.equal(result.status, 1);
+    assert.match(result.out, /no-slop\/no-comments/);
+  });
+
+  it("an inline disable does not suppress a rule", () => {
+    const result = mutate({ [ui]: `${fx.UI}// eslint-disable-next-line no-console\nconsole.log("debug");\n` }, lint);
+    assert.equal(result.status, 1);
+    assert.match(result.out, /no-console/);
+  });
+
+  it("fetch, setTimeout and process.env in a feature fail lint", () => {
+    const code = `${fx.UI}\nexport async function load(): Promise<void> {\n  await fetch("/x");\n  setTimeout(() => undefined, 1);\n  void process.env.KEY;\n}\n`;
+    const result = mutate({ [ui]: code }, lint);
+    assert.match(result.out, /platform\/http/);
+    assert.match(result.out, /timing fix/);
+    assert.match(result.out, /platform\/env/);
+  });
+
+  it("module mocks and skipped tests fail lint and the test guard", () => {
+    const test = "src/features/invoices/invoices.test.ts";
+    const code = fx.UNIT_TEST.replace('it("still saves', 'it.skip("still saves').replace("describe(", 'vi.mock("./model/book");\ndescribe(').replace("import { describe", "import { vi, describe");
+    const result = mutate({ [test]: code }, () => ({ lint: lint(), tests: tool("check-tests.mjs", root) }));
+    assert.match(result.lint.out, /Module mocking/);
+    assert.match(result.lint.out, /Do not skip tests/);
+    assert.equal(result.tests.status, 1);
+    assert.match(result.tests.out, /skip\/only added/);
+  });
+
+  it("deleting a test file fails the test guard and raises risk", () => {
+    const result = mutate({}, () => {
+      rmSync(join(root, "src/features/invoices/invoices.test.ts"));
+      return { tests: tool("check-tests.mjs", root), risk: JSON.parse(tool("check-risk.mjs", root, "--json").out).risk };
+    });
+    assert.equal(result.tests.status, 1);
+    assert.equal(result.risk, "high");
+  });
+
+  it("a cross-feature import fails boundaries", () => {
+    const result = mutate(
+      { "src/features/reports/index.ts": 'import { createInvoiceBook } from "../invoices/model/book";\nexport const book = createInvoiceBook();\n' },
+      () => npm("boundaries"),
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.out, /no-cross-feature-imports/);
+  });
+
+  it("an unapproved dependency fails check-deps", () => {
+    const pkg = JSON.parse(read("package.json"));
+    const result = mutate(
+      { "package.json": JSON.stringify({ ...pkg, dependencies: { "left-pad": "1.3.0" } }) },
+      () => npm("check:deps"),
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.out, /left-pad \(dependencies\) - no dep approval/);
+  });
+
+  it("a mapped flow without a passing smoke case fails smoke evidence", SLOW, () => {
+    const smoke = fx.SMOKE.replace(/\ntest\("@smoke \[invoices:reject-duplicate\][\s\S]*$/, "\n");
+    const result = mutate({ "e2e/invoices.spec.ts": smoke }, () => npm("check:feature-map", "--", "--run", "smoke"));
+    assert.equal(result.status, 1);
+    assert.match(result.out, /\[invoices:reject-duplicate\]: no passing @smoke case/);
+  });
+
+  it("the merge gate blocks a criterion without proof and a plan-required change without a plan", () => {
+    const result = mutate({ "src/features/invoices/model/invoice.schema.ts": "export const fields = [\"number\", \"amount\"] as const;\n" }, () =>
+      gate(fx.prBody({ criteria: ["AC1 a duplicate is rejected"] })),
+    );
+    assert.equal(result.decision, "blocked");
+    assert.ok(result.blocked.some((reason) => /criterion without proof/.test(reason)));
+    assert.ok(result.blocked.some((reason) => /plan required/.test(reason)));
+  });
+});
+
+describe("rules and tool messages agree", { concurrency: false }, () => {
+  it("platform code has a permitted way to wait before a retry", () => {
+    const platform = "src/platform/http/index.ts";
+    const viaTimer = mutate(
+      { [platform]: "export function backoff(ms: number): Promise<void> {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}\n" },
+      () => sh(join(root, "node_modules/.bin/eslint"), [platform]),
+    );
+    const viaShared = mutate(
+      {
+        "src/shared/delay/index.ts": "export function delay(ms: number): Promise<void> {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}\n",
+        [platform]: 'import { delay } from "../../shared/delay";\nexport const backoff = (ms: number): Promise<void> => delay(ms);\n',
+      },
+      () => npm("boundaries"),
+    );
+    assert.ok(
+      viaTimer.status === 0 || viaShared.status === 0,
+      "Lint bans timers in src/platform/ and says 'use the wrapper in src/shared/', but platform-is-leaf forbids importing src/shared/.\n" +
+        `timer in platform:\n${viaTimer.out.trim()}\nshared import:\n${viaShared.out.trim()}`,
+    );
+  });
+
+  it("ratchet and drift guidance does not tell the agent to split code to satisfy a metric", () => {
+    const complex = "export function category(amount: number): string {\n  if (amount < 0) return \"refund\";\n  if (amount === 0) return \"empty\";\n  if (amount < 10) return \"small\";\n  if (amount < 100) return \"medium\";\n  if (amount < 1000) return \"large\";\n  return \"huge\";\n}\n";
+    const result = mutate(
+      {
+        "src/features/invoices/model/category.ts": complex,
+        "src/features/invoices/category.test.ts": 'import { expect, it } from "vitest";\nimport { category } from "./model/category";\nit("labels amounts", () => expect(category(5)).toBe("small"));\n',
+      },
+      () => ({ lint: sh(join(root, "node_modules/.bin/eslint"), ["src"]), quality: npm("check:quality") }),
+    );
+    assert.equal(result.lint.status, 0, "complexity 6 is within the documented lint limit of 10");
+    assert.equal(result.quality.status, 1);
+    assert.doesNotMatch(
+      result.quality.out,
+      /split the listed|extract the listed/,
+      "AGENTS.md: \"Don't split logic to satisfy a metric\"; the ratchet tells the agent to split. Output:\n" + result.quality.out.trim(),
+    );
+  });
+});

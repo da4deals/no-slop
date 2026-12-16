@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/ templates/tools/eslint-rules/"
+    "test": "node --test tests/ templates/tools/eslint-rules/",
+    "test:workflow": "node --test --test-concurrency=1 tests/workflow/workflow.mjs"
   },
   "devDependencies": {
     "eslint": "10.15.0",
