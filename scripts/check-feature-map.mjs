@@ -5,7 +5,7 @@ import { readText, parseArgs, handleHelp } from "./lib.mjs";
 import { verifySuite } from "./test-evidence.mjs";
 
 const HELP = `
-Usage: node check-feature-map.mjs [project-path] [--features src/features] [--run unit|smoke]
+Usage: node check-feature-map.mjs [project-path] [--features src/features] [--run unit|smoke] [--flow feature:id] [--built]
 
 Checks one map row per feature, matching flow IDs, filled-in templates and a nonempty
 colocated test file. With --run, execute the project's test or e2e script and
@@ -13,10 +13,14 @@ require passing cases for the mapped feature files or @smoke [feature:flow] titl
 Exit: 0 - ok, 1 - mismatches or failed tests, 2 - invalid input or missing report.
 `;
 
-const { positional, flags } = parseArgs(process.argv.slice(2), ["features", "run"]);
+const { positional, flags } = parseArgs(process.argv.slice(2), ["features", "run", "flow"]);
 handleHelp(flags, HELP);
 if ("run" in flags && !["unit", "smoke"].includes(flags.run)) {
   console.error("check-feature-map: --run requires unit or smoke");
+  process.exit(2);
+}
+if ("flow" in flags && (flags.run !== "smoke" || !/^[a-z0-9-]+:[\w-]+$/.test(flags.flow ?? ""))) {
+  console.error("check-feature-map: --flow requires --run smoke and a feature:id");
   process.exit(2);
 }
 const root = resolve(positional[0] ?? ".");
@@ -91,4 +95,4 @@ if (problems.length) {
   process.exit(1);
 }
 console.log(`check-feature-map: ok (${folders.length} features)`);
-if (flags.run) process.exitCode = verifySuite(root, flags.run, rows, testFiles);
+if (flags.run) process.exitCode = verifySuite(root, flags.run, rows, testFiles, flags.flow, flags.built);

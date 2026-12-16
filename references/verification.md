@@ -4,15 +4,15 @@ Load when: proving a change works, or setting up verify.
 
 ## Commands
 - `npm run verify:setup`: dependency register, test-source guard, feature structure and tool tests. Use to check installation before the first product case. Report **setup only**; this cannot establish product readiness.
-- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:quality → test:tools → feature map with unit evidence. The Stop hook runs this; it does not replace full verification.
-- `npm run verify`: verify:fast → format:check → build → feature map with smoke evidence → security (npm audit high + gitleaks). Required for review readiness.
+- `npm run verify:fast`: typecheck → lint → boundaries → check:deps → check:tests → check:quality → test:tools → feature map with unit evidence. The Stop hook runs this for a completion claim. A clear `awaiting decision` or `incomplete` handoff can pause before running it. A pause provides no verification.
+- `npm run verify`: verify:fast → format:check → build → feature map with smoke evidence → security (npm audit high + gitleaks). Required for product review readiness. Web verification uses the built preview. Node projects also run `test:built` after compilation. A workspace-only root runs common guards and every member’s verify command.
 
 ## Execution evidence
 
 Use `npm test` or `npm run e2e` for focused iteration. The verification commands run these scripts with JSON reporting to a fresh temporary path. The scripts must forward runner arguments. Do not supply a saved report. A runner failure or missing or unreadable report blocks verification.
 
-- `npm run check:feature-map -- --run unit` requires passing Vitest cases in each colocated feature test file. Tests elsewhere do not substitute. Empty results, failed files and skipped cases fail.
-- `npm run check:feature-map -- --run smoke` requires a passing Playwright case for every mapped flow. Each feature with a screen needs at least one flow, even for a read-only view. Put tests under `e2e/` with the exact marker in the title, e.g. `@smoke [invoices:save] retains the entered amount`. Skipped, flaky or expected-failure results don't qualify. Smoke is inapplicable only with no listed screens, no flows and no `e2e/` directory.
+- `npm run check:feature-map -- --run unit` requires passing Vitest cases in each colocated feature test file. The runner requires a Vitest assertion in each case and rejects focused suites. Tests elsewhere do not substitute. Empty results, failed files and skipped cases fail.
+- `npm run check:feature-map -- --run smoke` requires a passing Playwright case for every mapped flow. For one flow use `node tools/app-driver/app-driver.mjs flow feature:id`. It uses the same fresh Playwright report check and the active URL, with a separate browser context. Each feature with a screen needs at least one flow, even for a read-only view. Import `test` from `tools/app-driver/smoke` and put tests under `e2e/` with exactly one mapped marker in the title, e.g. `@smoke [invoices:save] retains the entered amount`. Skipped, flaky or expected-failure results don't qualify. Smoke is inapplicable only with no listed screens, no flows and no `e2e/` directory.
 - Without `--run`, the map check is structural only. Matching a file or title proves selection and execution, not that assertions prove the requested behavior. Inspect the actual assertions and retained state for each `ACn`.
 
 ## Proof per criterion
@@ -20,7 +20,7 @@ Map each original `ACn` to a test or command **and its observed result** for the
 
 Check the runner output. Zero applicable tests, a skipped suite, a stale run or an absent artifact is not evidence even if the command exited successfully. `verify` selects only `@smoke` browser tests; run any other relevant suites explicitly. The Artifacts block is a report, not independent verification. Missing proof goes under `unverified`; do not declare the task done.
 
-Take screenshots inside `@smoke` tests under `test-results/` or `playwright-report/` for the `evidence` workflow artifact. Local app-driver files under `artifacts/` (gitignored) are supplementary only.
+The shared fixture captures a screenshot under `test-results/` and checks the browser origin and errors. Keep the page open through teardown. Inspect the revision and test names in `artifacts/no-slop/` inside the Actions evidence artifact. For a targeted run, `--build <id>` checks the deployed page’s build metadata. Local app-driver files under `artifacts/` (gitignored) are supplementary only.
 
 ## Proof type by change
 | Change | Required proof |

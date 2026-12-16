@@ -129,17 +129,17 @@ test("merge-gate: blocked on failed verify, missing block, criterion without pro
   assert.equal(gate(dir, body(["AC1 x → t"], { ran: "none" })).decision, "blocked");
 });
 
-test("merge-gate: stage decides low-risk outcome; open evidence needs a human", () => {
+test("merge-gate: stage decides low-risk outcome; missing evidence blocks", () => {
   const dir = repo({});
   write(dir, { "src/features/a/x.ts": "1\n" });
   assert.equal(gate(dir, body(["AC1 x → t"])).decision, "human-review");
-  write(dir, { "docs/merge-policy.json": JSON.stringify({ stage: "merge" }) });
+  write(dir, { "docs/merge-policy.json": JSON.stringify({ ...JSON.parse(readFileSync(policy)), stage: "merge" }) });
   execFileSync("git", ["commit", "-qam", "stage"], { cwd: dir });
   execFileSync("git", ["checkout", "-q", "main"], { cwd: dir });
   execFileSync("git", ["merge", "-q", "work"], { cwd: dir });
   execFileSync("git", ["checkout", "-q", "work"], { cwd: dir });
   assert.equal(gate(dir, body(["AC1 x → t"])).decision, "auto-merge");
-  assert.equal(gate(dir, body(["AC1 x → t"], { unverified: "e2e: no browser" })).decision, "human-review");
+  assert.equal(gate(dir, body(["AC1 x → t"], { unverified: "e2e: no browser" })).decision, "blocked");
 });
 
 test("check-drift finds duplicated blocks and near-limit files", () => {
@@ -185,7 +185,7 @@ test("check-tests: a retirement record in the branch or base cannot authorize de
 
 test("merge-gate: a branch cannot loosen its own policy", () => {
   const dir = repo({});
-  write(dir, { "docs/merge-policy.json": JSON.stringify({ stage: "merge", high: [], medium: [], low: ["**"] }) });
+  write(dir, { "docs/merge-policy.json": JSON.stringify({ ...JSON.parse(readFileSync(policy)), stage: "merge", high: [], medium: [], low: ["**"] }) });
   const r = gate(dir, body(["AC1 x → t"]));
   assert.equal(r.decision, "human-review");
   assert.equal(r.risk, "high");
@@ -200,14 +200,14 @@ test("check-risk reports added, deleted and plan-required files", () => {
 });
 
 test("merge-gate: plan-required change needs a plan; a new plan needs a human", () => {
-  const dir = repo({ "docs/decisions/001-db.md": "# 1. db\n" });
+  const dir = repo({ "docs/decisions/001-db.md": "Status: accepted\nOwner approval: 2026-10-10 #42\nApproved paths: src/platform/http/index.ts\n" });
   write(dir, { "src/platform/http/index.ts": "export const get = 1;\n" });
   assert.match(gate(dir, body(["AC1 x → t"])).blocked.join(), /plan required/);
   assert.match(gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/009-x.md" })).blocked.join(), /not found/);
   const approved = gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/001-db.md" }));
   assert.deepEqual(approved.blocked, []);
-  assert.ok(!approved.human.some((h) => h.startsWith("plan")));
-  write(dir, { "docs/decisions/002-http.md": "# 2. http\n" });
+  assert.match(approved.human.join(), /confirm.*approval/);
+  write(dir, { "docs/decisions/002-http.md": "Status: accepted\nOwner approval: 2026-10-11 #43\nApproved paths: src/platform/http/index.ts\n" });
   const fresh = gate(dir, body(["AC1 x → t"], { plan: "docs/decisions/002-http.md" }));
   assert.match(fresh.human.join("\n"), /^plan: .*prior owner approval/m);
 });
@@ -260,5 +260,104 @@ test("check-quality: regression fails, deletion passes, a branch cannot loosen t
   assert.equal(quality(dir).status, 1);
   assert.equal(quality(dir, "--write").status, 1);
   write(dir, { "src/features/a/model/more.ts": "", "src/features/a/model/calc.ts": "" });
+  assert.equal(quality(dir).status, 1);
+  assert.equal(quality(dir, "--write").status, 0);
   assert.equal(quality(dir).status, 0);
+});
+
+test("test guard understands each tables, code comments, and removed rows", () => {
+  const file = "src/features/a/a.test.ts";
+  const dir = repo({});
+  write(dir, { [file]: "it.each([0, 10, 100])('x %i', (amount) => { expect(amount).toBe(amount) })\n" });
+  assert.equal(run("check-tests.mjs", dir).status, 0);
+  write(dir, { [file]: "// it('x', () => {})\n" });
+  assert.equal(run("check-tests.mjs", dir).status, 1);
+  const table = repo({ [file]: "it.each([1,2,3])('x', f)" });
+  write(table, { [file]: "it.each([1,3])('x', f)" });
+  assert.equal(run("check-tests.mjs", table).status, 1);
+});
+
+test("renames retain old risk and plan paths and changed assertion evidence", () => {
+  const original = "src/features/a/auth/key.schema.ts";
+  const testFile = "src/features/a/old.test.ts";
+  const contents = "it('x', () => {\n  const amount = save(42);\n  expect(amount).toBe(42);\n  expect(get(42)).toEqual(amount);\n});\n";
+  const dir = repo({ [original]: "export const x = 1;\n", [testFile]: contents });
+  const move = (a, b) => execFileSync("git", ["mv", a, b], { cwd: dir });
+  move(original, "src/features/a/key.ts");
+  move(testFile, "src/features/a/new.test.ts");
+  write(dir, { "src/features/a/new.test.ts": contents.replace("toBe(42)", "toBeDefined()") });
+  const result = JSON.parse(run("check-risk.mjs", dir, "--json").stdout);
+  assert.equal(result.risk, "high");
+  assert.deepEqual(result.planFiles, [original]);
+  assert.match(result.reasons.join(), /assertions/);
+});
+
+test("gate rejects unknown policy stages and unrelated or pending plans", () => {
+  const invalid = repo({ "docs/merge-policy.json": JSON.stringify({ ...JSON.parse(readFileSync(policy)), stage: "blocked" }) });
+  assert.equal(run("check-risk.mjs", invalid).status, 2);
+  const dir = repo({
+    "AGENTS.md": "unrelated", "docs/decisions/001-db.md": "Status: proposed\nOwner approval: pending",
+    "src/features/b/FEATURE.md": "Owner approval: 2026-01-01 #23",
+  });
+  write(dir, { "src/features/a/invoice.schema.ts": "export const x = 2;" });
+  for (const plan of ["AGENTS.md", "docs/decisions/001-db.md", "src/features/b/FEATURE.md", "docs/../AGENTS.md"]) {
+    assert.equal(gate(dir, body(["AC1 x → t"], { plan })).decision, "blocked", plan);
+  }
+  assert.equal(gate(dir, body(["AC1 x → t"]) + "\n- unverified: none").decision, "blocked");
+});
+
+test("quality checks a proposed baseline even when code still meets the base", () => {
+  const path = "docs/quality-baseline.json";
+  const base = { complexFunctions: 0, longFunctions: 0, unusedExports: 0, duplicateBlocks: 0 };
+  const dir = qualityRepo({ [path]: JSON.stringify(base) });
+  write(dir, { [path]: JSON.stringify({ ...base, longFunctions: 999 }) });
+  assert.equal(quality(dir).status, 1);
+  rmSync(join(dir, path));
+  assert.equal(quality(dir).status, 1);
+});
+
+test("the gate requires a new feature's own approval and a separate scoped decision for schemas", () => {
+  const dir = repo({});
+  const path = "src/features/add/FEATURE.md";
+  const submit = (plan) => gate(dir, body(["AC1 x → addition passed"], { plan }));
+  write(dir, { [path]: "Purpose: add\n" });
+  assert.equal(submit("none").decision, "blocked");
+  assert.equal(submit(path).decision, "blocked");
+  write(dir, { [path]: "Purpose: add\nOwner approval: 2026-02-30 #5\n" });
+  assert.equal(submit(path).decision, "blocked");
+  write(dir, { [path]: "Purpose: add\nOwner approval: 2026-02-20 #5\n" });
+  assert.equal(submit(path).decision, "human-review");
+  write(dir, { "src/features/add/value.schema.ts": "export type Amount = number;" });
+  assert.equal(submit(path).decision, "blocked");
+  write(dir, { "docs/decisions/004-storage.md": "Status: accepted\nOwner approval: 2026-02-22 #6\nApproved paths: src/features/add/value.schema.ts\n" });
+  assert.equal(submit("docs/decisions/004-storage.md").decision, "human-review");
+});
+
+test("sensitive filenames and changes to existing test selection cannot look low risk", () => {
+  for (const name of ["permissions.ts", "auth.ts", "payment-service.js", "session.ts"]) {
+    const dir = repo({});
+    write(dir, { ["src/features/a/" + name]: "export const allowed = true;" });
+    assert.equal(risk(dir), "high", name);
+  }
+  const file = "e2e/a.spec.ts";
+  const dir = repo({ [file]: 'test("@smoke [a:save]", save);' });
+  write(dir, { [file]: 'test("[a:save]", save);' });
+  assert.notEqual(risk(dir), "low");
+});
+
+test("the test guard checks actual syntax, including aliases, chains and conditional skips", () => {
+  const dir = repo({});
+  const file = "src/features/a/extra.test.ts";
+  const check = (code) => {
+    write(dir, { [file]: code });
+    return run("check-tests.mjs", dir);
+  };
+  assert.equal(check('// it.skip("old")\nit("documents test.only", f);').status, 0);
+  for (const code of [
+    'import {test as scenario} from "vitest"; scenario.skip("hidden", f);',
+    'test.describe.only("one", f);', 'it["skip"]("gone", f);', 'test.fixme("later", f);',
+    'it.skipIf(true)("never", f);', 'test.fails("ignored", f);', 'test.concurrent.only("one", f);',
+  ]) {
+    assert.match(check(code).stdout, /skip\/only added/, code);
+  }
 });

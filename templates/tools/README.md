@@ -6,7 +6,10 @@ Rules: one folder per tool; a CLI with `--help`, a README and a `*.test.mjs` (`n
 
 | Tool | What it does |
 | --- | --- |
+| `no-slop/doctor.mjs` | inspect installation gaps and manual settings with `--json` |
+| `no-slop/metrics.mjs` | summarize the last 20 PR observations in `docs/workflow-metrics.json` |
 | `no-slop/new-feature.mjs` | feature folder + feature-map row |
+| `no-slop/check-boundaries.mjs` | check runtime and type imports for each package with a source tree |
 | `no-slop/check-deps.mjs` | match direct package names, categories and versions to `docs/deps.md`; check approval format and limit, not owner consent or actual usage |
 | `no-slop/check-tests.mjs` | test-file deletions, count reductions and skip markers; no retirement bypass |
 | `no-slop/check-feature-map.mjs` | compare features to the map; add `--run unit` or `--run smoke` for fresh execution evidence via `test-evidence.mjs` |

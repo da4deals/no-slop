@@ -62,16 +62,17 @@ export function findBase(root, baseFlag) {
 
 export function changedFiles(root, mergeBase) {
   const changed = new Map();
-  for (const line of (git(["diff", "--name-status", "-M", mergeBase], root) ?? "").split("\n")) {
-    const parts = line.split("\t");
-    if (parts.length < 2) continue;
-    const status = parts[0][0];
-    if (status === "R") changed.set(parts[2], { status: "R", old: parts[1] });
-    else changed.set(parts[1], { status, old: parts[1] });
+  const diff = git(["diff", "--name-status", "-z", "-M", mergeBase], root);
+  const untracked = git(["ls-files", "-z", "--others", "--exclude-standard"], root);
+  if (diff === null || untracked === null) throw new Error("cannot enumerate changed files");
+  const parts = diff.split("\0");
+  for (let i = 0; i < parts.length - 1;) {
+    const status = parts[i++][0];
+    const old = parts[i++];
+    const file = status === "R" ? parts[i++] : old;
+    changed.set(file, { status, old });
   }
-  for (const f of (git(["ls-files", "--others", "--exclude-standard"], root) ?? "").split("\n").filter(Boolean)) {
-    changed.set(f, { status: "A", old: f });
-  }
+  for (const file of untracked.split("\0").filter(Boolean)) changed.set(file, { status: "A", old: file });
   return changed;
 }
 
@@ -103,6 +104,7 @@ export function parseArtifacts(text) {
     if (/^\s*#/.test(line) || /^```/.test(line.trim())) break;
     const top = line.match(/^- ([a-z ]+):\s*(.*)$/);
     if (top && ARTIFACT_KEYS.includes(top[1])) {
+      if (top[1] in fields) return { error: "duplicate field: " + top[1] };
       current = top[1];
       fields[current] = top[2].trim() ? [top[2].trim()] : [];
       continue;

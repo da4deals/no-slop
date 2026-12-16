@@ -4,7 +4,9 @@ Date: YYYY-MM-DD · Status: proposed | accepted | superseded by NNN
 
 Scope: affected contracts and explicit exclusions
 
-Owner approval: pending (record who approved what, date and reference before implementation)
+Approved paths: exact project-relative files, comma-separated, including every plan-required file
+
+Owner approval: pending (replace with owner, YYYY-MM-DD and #issue or HTTPS link before implementation)
 
 ## Context
 The problem, its constraints, and why it is costly to change later.

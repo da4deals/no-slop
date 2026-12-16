@@ -11,6 +11,9 @@
     "src/platform/env/**",
     "docs/merge-policy.json",
     "docs/quality-baseline.json",
+    "docs/workflow-metrics.json",
+    "**/package.json",
+    "**/docs/deps.md",
     ".github/**",
     ".claude/**",
     "eslint.config.mjs",
@@ -18,12 +21,19 @@
     ".dependency-cruiser.cjs",
     "tools/eslint-rules/**",
     "tools/no-slop/**",
-    "package.json",
-    "docs/deps.md",
     ".npmrc",
     ".prettierignore",
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "**/auth*.*",
+    "**/session*.*",
+    "**/payment*.*",
+    "**/billing*.*",
+    "**/permission*.*",
+    "tools/app-driver/**",
+    "playwright.config.*",
+    "vitest.config.*",
+    "tsconfig.build.json"
   ],
   "medium": [
     "src/app/**",
@@ -31,14 +41,10 @@
     "src/platform/**",
     "tools/**",
     "docs/decisions/**",
-    "package-lock.json"
-  ],
-  "low": [
-    "src/features/**",
-    "docs/feature-map.md",
-    "docs/incidents/**",
+    "package-lock.json",
     "e2e/**"
   ],
+  "low": ["src/features/**", "docs/feature-map.md", "docs/incidents/**"],
   "planRequired": [
     "**/migrations/**",
     "**/*.sql",

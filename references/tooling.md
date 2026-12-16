@@ -31,10 +31,10 @@ Load when: repeating a manual step, needing to drive the app, or considering a t
 Installed by `init`, built on the approved `@playwright/test`. It is the agent's lever on the app: use it instead of writing throwaway click scripts.
 
 - `doctor`: Playwright, browser, app URL and session health, each with the next step
-- `start [--serve "npm run dev"]` / `stop`: one browser session that persists across calls (state in `artifacts/app-driver/`)
+- `start [--serve "npm run dev"]` / `stop`: one browser session that persists across calls (private per-project session state under `~/.no-slop/app-driver/`, screenshots under `artifacts/app-driver/`)
 - `open`, `snapshot` (accessibility tree), `screenshot`, `console` (exit 1 on errors)
 - `click <role> <name>`, `fill <label> <text>`, `press <key>`
 - `flow <feature:flow-id>`: runs the matching `@smoke` test, so each flow has one definition
-- `--url <base>` or `APP_URL`: any environment, including a deploy; `--json`, `--dry-run`
+- `--url <base>` or `APP_URL`: an authorized target. Remote flow verification requires `--build <id>` and a read-only `@deploy-safe` case; `--json`, `--dry-run`
 
 `playwright.config` must read `APP_URL` for `baseURL` and start its own `webServer` only when it is unset. Keep `*.config.*` out of `tsconfig.json`'s `include` (lint ignores them too); typechecking `process.env` there would need `@types/node`, another dependency to approve. Extend the driver when the app needs more (seed data, sign in as a test user, feature flags, traces) rather than adding a second tool; each new command gets a case in `app-driver.test.mjs`.

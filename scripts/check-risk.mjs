@@ -29,7 +29,7 @@ let loaded;
 try {
   loaded = loadPolicy(root, found.mergeBase);
 } catch (e) {
-  console.error(`check-risk: docs/merge-policy.json is invalid JSON: ${e.message}`);
+  console.error(`check-risk: docs/merge-policy.json is invalid: ${e.message}`);
   process.exit(2);
 }
 const result = assessRisk(root, found.mergeBase, loaded.policy);

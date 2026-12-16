@@ -1,7 +1,8 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -9,10 +10,14 @@ import { fileURLToPath } from "node:url";
 
 const driver = fileURLToPath(new URL("./app-driver.mjs", import.meta.url));
 
+const state = mkdtempSync(join(tmpdir(), "no-slop-driver-"));
+after(() => rmSync(state, { recursive: true, force: true }));
+
 function run(...args) {
   return new Promise((done) => {
     const child = spawn(process.execPath, [driver, ...args], {
       cwd: process.cwd(),
+      env: { ...process.env, NO_SLOP_DRIVER_STATE: state, APP_URL: undefined },
     });
     let out = "";
     child.stdout.on("data", (chunk) => (out += chunk));
@@ -27,7 +32,8 @@ const PAGE = `<!doctype html><title>t</title>
 
 function serveApp() {
   return new Promise((done) => {
-    const server = createServer((_, response) => {
+    const server = createServer((request, response) => {
+      if (request.url === "/missing") response.statusCode = 404;
       response.setHeader("content-type", "text/html");
       response.end(PAGE);
     });
@@ -50,6 +56,12 @@ function browserInstalled() {
 
 test("app-driver explains usage errors and what to do next", async () => {
   assert.equal((await run("--help")).status, 0);
+  assert.equal((await run("start", "--url")).status, 2);
+  assert.equal((await run("flow", "a:b", "--build")).status, 2);
+  assert.equal(
+    (await run("start", "--url", "file:///tmp", "--dry-run")).status,
+    2,
+  );
   const unknown = await run("teleport");
   assert.equal(unknown.status, 2);
   assert.match(unknown.out, /one of: doctor/);
@@ -88,6 +100,18 @@ test(
       await run("stop");
       server.close();
     });
+    const missingPage = await run(
+      "doctor",
+      "--json",
+      "--url",
+      url + "/missing",
+    );
+    assert.equal(
+      JSON.parse(missingPage.out).checks.find((entry) =>
+        entry.check.startsWith("app at "),
+      ).ok,
+      false,
+    );
     if (!browserInstalled()) {
       const doctor = await run("doctor", "--url", url);
       assert.equal(doctor.status, 1);
@@ -98,6 +122,9 @@ test(
     const started = await run("start", "--url", url);
     assert.equal(started.status, 0, started.out);
     assert.equal((await run("doctor", "--url", url)).status, 0);
+    const other = await run("open", "http://127.0.0.1:1");
+    assert.equal(other.status, 1);
+    assert.match(other.out, /Unexpected app origin/);
     assert.match((await run("snapshot")).out, /button "Save"/);
     assert.equal((await run("fill", "Name", "ada")).status, 0);
     assert.equal((await run("click", "button", "Save")).status, 0);

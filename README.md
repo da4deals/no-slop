@@ -23,7 +23,7 @@ Run the relevant cases and `npm run verify` in the target project. Tell the owne
 - **Product:** `npm run verify:fast` requires fresh Vitest results for the colocated feature cases. `npm run verify` also checks each mapped browser flow against a passing Playwright title such as `@smoke [invoices:save] retains the amount`. Review the assertions against the request, not just the file or title.
 - **Retirement:** [record the exact cases and surviving guarantees](references/testing.md#test-retirement) before removing tests. The decision does not override a failing check.
 
-For existing installations, update `check-feature-map.mjs` **and** its new sibling `test-evidence.mjs`, merge the [updated scripts](templates/package.scripts.json), and label existing browser cases under `e2e/` with the mapped feature and flow. Preserve stricter local rules and existing test coverage. See [execution evidence](references/verification.md#execution-evidence) for runner requirements.
+Web tests import `test` and `expect` from [the smoke fixture](templates/tools/app-driver/smoke.ts). Give each case exactly one mapped ID. The fixture checks the browser origin, console and page errors and captures the outcome. CI keeps revision, selected cases, observed builds and screenshot paths in the evidence artifact. See [the example](templates/tools/app-driver/README.md).
 
 ## Who decides?
 
@@ -43,6 +43,28 @@ The [dependency register](templates/docs/deps.md) starts empty. Review the initi
 
 **Existing installations:** [migrate the old register and checker together](references/dependencies.md#migrate-an-existing-project). Rerunning `init` replaces neither. A name-only entry is not a version approval.
 
+## Installation and upgrades
+
+Choose the command that matches the project. Run it from this distribution. Existing files stay untouched.
+
+| Project | Command | Final product check |
+| --- | --- | --- |
+| Web app | `node scripts/init.mjs <project>` | Vite build and Playwright against the local preview |
+| Node library or service | `node scripts/init.mjs <project> --no-ui` | NodeNext build and `test:built` against the emitted entry |
+| npm workspace with no root app | `node scripts/init.mjs <project> --workspace-root` | Root guards, module boundaries and each member's verification |
+
+In the project, run `node tools/no-slop/doctor.mjs --json` and follow `tools/no-slop/checklist.md`. Reconcile the proposed scripts with existing coverage. Install only approved tools. For services, replace the default library import in `test:built` with an operation against the running compiled service and shut it down afterward.
+
+All profiles recognize npm workspaces. Give each member a dependency register and a real `verify` script. Check a single member with `npm run verify --workspace <name>` while iterating. Root verification checks every member. Use literal paths or whole-segment wildcards such as `packages/*`.
+
+**Preview an upgrade** with `node scripts/init.mjs <project> --dry-run --json`. The initial `tools/no-slop/installation.json` records the profile and SHA-256 hashes of the distributed files. The preview reports missing files, local edits, upstream updates, conflicts where both changed, and obsolete entries. Treat a first comparison with no manifest as a manual review. The preview covers managed files. It excludes empty source directories and the temporary script proposal. Reconcile differences in a dedicated PR. Keep local rules, review obsolete files manually and retain the original manifest for comparison.
+
+**Existing installations** need the updated checker modules, boundary config, scripts, smoke fixture, Playwright config, workflow and policy together. Migrate each browser test to the fixture. Honor `APP_URL` for targeted runs and `NO_SLOP_BUILT` for the built preview. Use the installed profile's script reference on a fresh scaffold to compare with customized scripts. A repeated init only adds missing files.
+
+Use a dedicated owner-reviewed installation PR. CI runs setup and security for first installation without product edits. After adoption require both checks and independent approval with stale reviews dismissed. See [merge decisions](references/git-pr.md) and [metrics](references/automation.md). Reconcile updated scripts, workflow, policy, CODEOWNERS and decision templates together on existing installations. A new checker needs its sibling modules, including `workspaces.mjs`.
+
+Run `npm test` and `npm run test:workflow` here to test the distribution. The workflow suite installs pinned fixture tools, runs Chromium, introduces three deliberate defects and exercises a non-UI npm workspace. CI requires Gitleaks. Missing local Gitleaks marks full verification skipped.
+
 ## Setup
 
 Install:
@@ -58,7 +80,7 @@ Existing projects: `init` never overwrites files. If it warns about a different 
 | `references/` | one file per topic; each starts with `Load when:` |
 | `templates/` | copied into a project by `init` (`dot-x` → `.x`): AGENTS.md, CI (verify + merge gate, maintenance), CODEOWNERS, merge policy, configs, docs, `tools/app-driver` |
 | `feature-template/` | used by `new-feature` |
-| `scripts/` | Node 22+, no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each; exit 0 ok / 1 problems / 2 error |
+| `scripts/` | Node 22+, use the project's TypeScript for the test guard and typescript-eslint for quality checks, `--help` on each; exit 0 ok / 1 problems / 2 error |
 | `tests/` | `npm install && npm test`: skill scripts, the template lint config and lint rules (not copied into projects) |
 
 ```bash

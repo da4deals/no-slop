@@ -26,7 +26,7 @@ Load when: creating a file or folder, adding an import, or using a nuanced API.
 | shared/ | shared/, platform/ | features/, app/ |
 | platform/ | platform/, packages approved for this use | features/, shared/, app/ |
 
-No circular imports.
+These rules include type-only edges. The root boundary command checks the root and each workspace with a `src/` directory against the common rules. No circular imports.
 
 ## Nuanced APIs (product code)
 | API | Wrapper location |

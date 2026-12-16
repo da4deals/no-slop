@@ -35,15 +35,31 @@ if (result.errors.length) {
 }
 
 function readBaseline() {
-  const found = findBase(root, flags.base);
+  const found = findBase(root, flags.base ?? process.env.NO_SLOP_BASE);
   const atBase = found.error ? null : git(["show", `${found.mergeBase}:${BASELINE}`], root);
-  const text = atBase ?? readText(join(root, BASELINE));
-  if (text === null) return null;
+  const proposed = readText(join(root, BASELINE));
+  function parse(text) {
+    const values = JSON.parse(text);
+    if (!values || Object.keys(METRICS).some((k) => !Number.isSafeInteger(values[k]) || values[k] < 0)) {
+      throw new Error("expected a nonnegative integer for each metric");
+    }
+    return values;
+  }
   try {
-    return { values: JSON.parse(text), source: atBase ? `${BASELINE} @ base` : BASELINE };
+    const previous = atBase === null ? null : parse(atBase);
+    if (!flags.write && proposed !== atBase) {
+      if (proposed === null) throw new Error("cannot delete the existing baseline");
+      const next = parse(proposed);
+      if (previous && compare(next, previous).regressions.length) throw new Error("proposed baseline loosens the approved limits");
+      if (Object.keys(METRICS).some((key) => next[key] !== result.metrics[key])) {
+        throw new Error("changed baseline must match measured values. Run check-quality.mjs --write");
+      }
+    }
+    if (previous) return { values: previous, source: BASELINE + " @ base" };
+    return proposed === null ? null : { values: parse(proposed), source: BASELINE };
   } catch (e) {
-    console.error(`check-quality: ${BASELINE} is invalid JSON: ${e.message}`);
-    process.exit(2);
+    console.error(`check-quality: ${BASELINE}: ${e.message}`);
+    process.exit(1);
   }
 }
 
@@ -60,7 +76,7 @@ const { regressions, improvements } = baseline ? compare(result.metrics, baselin
 
 if (flags.write) {
   if (regressions.length) {
-    console.error(`check-quality: --write would loosen ${regressions.map((r) => r.key).join(", ")}. Only the human loosens the baseline.`);
+    console.error(`check-quality: --write would loosen ${regressions.map((r) => r.key).join(", ")}. An increase requires a separate owner-approved policy change.`);
     process.exit(1);
   }
   mkdirSync(join(root, "docs"), { recursive: true });

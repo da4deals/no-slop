@@ -26,7 +26,7 @@ Follow the constitution's **Engineering workflow** and **Review and handoff**. U
 
 | Event | Action |
 | --- | --- |
-| `check-quality` regression | Run it with `--list`. Address the cause, not the number. Only the owner can raise a baseline. |
+| `check-quality` regression | Run it with `--list`. Address the cause, not the number. The ratchet only tightens. Escalate any need for a separate policy change to the owner. |
 | Failed check or correction | `references/enforcement.md`. Distinguish a blocking rule from an advisory. Never silently loosen a check. |
 | Setup tools, third-party packages, upgrades, copied code, expanded use or a failed dependency check | `references/dependencies.md` for ownership, proposal and register migration. Verify, propose and wait for approval. |
 | Secrets, env, auth, permissions, payments, migrations, user input | `references/security.md` |
@@ -57,10 +57,10 @@ Record agreed product behavior in `FEATURE.md`, indexed by `docs/feature-map.md`
 
 | Command | Action |
 | --- | --- |
-| `/no-slop init [path]` | `node <skill>/scripts/init.mjs <path>` (never overwrites), then report open items in `references/checklist.md`. |
+| `/no-slop init [path] [--no-ui or --workspace-root]` | `node <skill>/scripts/init.mjs <path> [profile flag]` preserves existing files. Use `--dry-run --json` to compare an upgrade. After installation run the doctor and report open items from the checklist. |
 | `/no-slop new-feature <name>` | `node tools/no-slop/new-feature.mjs <name>`; before init, `node <skill>/scripts/new-feature.mjs <name> <path>`. |
 | `/no-slop review` | Run `npm run verify` and `node tools/no-slop/check-risk.mjs`. Review the requested diff as above. Report findings by consequence with location, violated guarantee, reproducer and smallest correction. Separate open questions and missing evidence from confirmed defects. If none, say so and note remaining risks. |
 | `/no-slop audit` | Apply the review across the repo plus `check-quality.mjs --list`. Look for workarounds, deprecated or dead code, duplicates and patterns likely to spread. Rank by impact and recurrence; distinguish advisory findings. |
 | `/no-slop maintain` | `references/maintenance.md` |
 
-Scripts: Node 22+ (the template's `.nvmrc`; `test:tools` and dependency-cruiser need it), no dependencies of their own (`check-quality` uses the project's `typescript-eslint`), `--help` on each. Exit codes: 0 = ok, 1 = problems found (for `merge-gate`: blocked), 2 = run error (for `stop-verify`: verify red).
+Scripts: Node 22+ (the template's `.nvmrc`; `test:tools` and dependency-cruiser need it), use the project's TypeScript for the test guard and typescript-eslint for quality checks, `--help` on each. Exit codes: 0 = ok, 1 = problems found (for `merge-gate`: blocked), 2 = run error (for `stop-verify`: verify red).

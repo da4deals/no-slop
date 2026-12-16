@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { homedir } from "node:os";
+import { createHash, randomBytes } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -22,14 +23,14 @@ Health:      doctor                     check Playwright, the browser, the app U
 Session:     start [--serve "<cmd>"]    open a browser on --url (default $APP_URL or http://localhost:5173);
                                         --serve starts the app first if nothing answers
              stop                       close the browser and end the session
-Navigation:  open <path-or-url>
+Navigation:  open <path-or-url>          stay on the active origin
 Inspection:  snapshot                   accessibility tree of the page (YAML)
              screenshot <file>          default artifacts/app-driver/screenshot.png
              console                    console and page errors since start; exit 1 if any
 Interaction: click <role> <name>        e.g. click button Save
              fill <label> <text>        e.g. fill "Invoice number" 42
              press <key>                e.g. press Meta+KeyN
-Flows:       flow <feature:flow-id>     run the matching @smoke test (npm run e2e) against --url
+Flows:       flow <feature:flow-id> [--build <id>]     run the matching @smoke test (npm run e2e) against --url
 
 --json prints machine-readable results. --dry-run prints what a command would do and exits 0.
 Exit: 0 - ok, 1 - problem found (console errors, failed action or check), 2 - usage or session error.
@@ -50,7 +51,10 @@ const COMMANDS = [
 ];
 const ARITY = { open: 1, click: 2, fill: 2, press: 1, flow: 1 };
 const root = process.cwd();
-const stateDir = join(root, "artifacts", "app-driver");
+const projectId = createHash("sha256").update(root).digest("hex");
+const stateDir =
+  process.env.NO_SLOP_DRIVER_STATE ??
+  join(homedir(), ".no-slop", "app-driver", projectId);
 const sessionFile = join(stateDir, "session.json");
 const IDLE_MS = 30 * 60 * 1000;
 
@@ -60,7 +64,7 @@ function parse(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith("--")) args.push(arg);
-    else if (["url", "serve", "app-pid"].includes(arg.slice(2)))
+    else if (["url", "serve", "app-pid", "build"].includes(arg.slice(2)))
       flags[arg.slice(2)] = argv[++i];
     else flags[arg.slice(2)] = true;
   }
@@ -68,7 +72,8 @@ function parse(argv) {
 }
 
 const { command, args, flags } = parse(process.argv.slice(2));
-const baseUrl = flags.url ?? process.env.APP_URL ?? "http://localhost:5173";
+const requestedUrl = flags.url ?? process.env.APP_URL;
+let baseUrl = requestedUrl ?? "http://localhost:5173";
 
 function finish(result, code = result.ok ? 0 : 1) {
   if (flags.json) console.log(JSON.stringify(result, null, 2));
@@ -92,8 +97,9 @@ function loadPlaywright() {
 
 async function reachable(url) {
   try {
-    await fetch(url, { signal: AbortSignal.timeout(2000) });
-    return true;
+    const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
+    await response.body?.cancel();
+    return response.ok && new URL(response.url).origin === new URL(url).origin;
   } catch {
     return false;
   }
@@ -182,11 +188,11 @@ async function waitFor(check, ms) {
   return false;
 }
 
-async function start() {
-  if (await alive(readSession()))
+async function start(active) {
+  if (active)
     return finish({
       ok: true,
-      text: `session already running on ${readSession().url}`,
+      text: `session already running on ${baseUrl}`,
     });
   if (!loadPlaywright())
     return usage(
@@ -216,7 +222,7 @@ async function start() {
       );
     }
   }
-  mkdirSync(stateDir, { recursive: true });
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   rmSync(sessionFile, { force: true });
   const self = fileURLToPath(import.meta.url);
   spawn(
@@ -231,8 +237,10 @@ async function start() {
     ],
     { cwd: root, detached: true, stdio: "ignore" },
   ).unref();
-  if (!(await waitFor(async () => alive(readSession()), 30_000)))
+  if (!(await waitFor(async () => alive(readSession()), 30_000))) {
+    if (appPid.length) stopApp(Number(appPid[1]));
     return usage("the browser session did not start within 30s", "run doctor");
+  }
   finish({ ok: true, url: baseUrl, text: `session started on ${baseUrl}` });
 }
 
@@ -242,28 +250,50 @@ function flow(id) {
       `expected <feature:flow-id>, got '${id}'`,
       "use the names in docs/feature-map.md",
     );
-  const run = spawnSync("npm", ["run", "e2e", "--", "--grep", `\\[${id}\\]`], {
-    cwd: root,
-    encoding: "utf8",
-    env: { ...process.env, APP_URL: baseUrl },
-  });
-  const output = `${run.stdout}\n${run.stderr}`;
-  if (/No tests found/.test(output))
+  const run = spawnSync(
+    process.execPath,
+    [
+      join(root, "tools/no-slop/check-feature-map.mjs"),
+      root,
+      "--run",
+      "smoke",
+      "--flow",
+      id,
+    ],
+    {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
+      env: {
+        ...process.env,
+        APP_URL: baseUrl,
+        APP_BUILD_ID: flags.build ?? process.env.APP_BUILD_ID,
+      },
+    },
+  );
+  if (run.error) throw run.error;
+  if (run.status === 0)
     return finish({
-      ok: false,
-      error: `no @smoke test titled [${id}]`,
-      next: "add one under e2e/ (references/verification.md)",
-      output,
+      ok: true,
+      flow: id,
+      url: baseUrl,
+      build: flags.build ?? process.env.APP_BUILD_ID,
+      text: `flow ${id} passed on ${baseUrl}`,
     });
+  const output = `${run.stdout}\n${run.stderr}`
+    .trim()
+    .split("\n")
+    .slice(-30)
+    .join("\n");
   finish(
-    run.status === 0
-      ? { ok: true, flow: id, text: `flow ${id} passed` }
-      : {
-          ok: false,
-          flow: id,
-          error: `flow ${id} failed`,
-          output: output.trim().split("\n").slice(-30).join("\n"),
-        },
+    {
+      ok: false,
+      flow: id,
+      url: baseUrl,
+      error: `flow ${id} failed on ${baseUrl}\n${output}`,
+      next: "check the feature map and Playwright evidence",
+    },
+    run.status === 2 ? 2 : 1,
   );
 }
 
@@ -276,7 +306,15 @@ async function serve() {
     if (message.type() === "error") errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
+  const origin = new URL(baseUrl).origin;
+  const assertOrigin = (url) => {
+    if (new URL(url, baseUrl).origin !== origin)
+      throw new Error(
+        "Unexpected app origin. Stop the session before changing environments.",
+      );
+  };
   await page.goto(baseUrl);
+  assertOrigin(page.url());
   const token = randomBytes(24).toString("hex");
   let idle;
   const shutdown = async () => {
@@ -292,7 +330,11 @@ async function serve() {
       return { ok: true, text: "session stopped" };
     },
     open: async ([target]) => {
-      await page.goto(target);
+      assertOrigin(target);
+      const response = await page.goto(target);
+      assertOrigin(page.url());
+      if (response && !response.ok())
+        throw new Error("HTTP " + response.status());
       return { ok: true, url: page.url(), text: `opened ${page.url()}` };
     },
     snapshot: async () => {
@@ -300,7 +342,10 @@ async function serve() {
       return { ok: true, url: page.url(), snapshot: tree, text: tree };
     },
     screenshot: async ([file]) => {
-      const path = resolve(root, file ?? join(stateDir, "screenshot.png"));
+      const path = resolve(
+        root,
+        file ?? join(root, "artifacts/app-driver/screenshot.png"),
+      );
       mkdirSync(dirname(path), { recursive: true });
       await page.screenshot({ path, fullPage: true });
       return { ok: true, path, text: path };
@@ -339,11 +384,14 @@ async function serve() {
     if (request.headers.authorization !== `Bearer ${token}`)
       result = { ok: false, error: "invalid session token" };
     else {
-      const { name, args: commandArgs } = JSON.parse(body || "{}");
       try {
-        result = handlers[name]
+        const { name, args: commandArgs } = JSON.parse(body || "{}");
+        const interactive = ["click", "fill", "press"].includes(name);
+        if (interactive) assertOrigin(page.url());
+        result = Object.hasOwn(handlers, name)
           ? await handlers[name](commandArgs)
           : { ok: false, error: `unknown command ${name}` };
+        if (interactive) assertOrigin(page.url());
       } catch (error) {
         result = {
           ok: false,
@@ -364,6 +412,7 @@ async function serve() {
         url: baseUrl,
         pid: process.pid,
       }),
+      { mode: 0o600 },
     );
     idle = setTimeout(shutdown, IDLE_MS);
   });
@@ -385,6 +434,17 @@ async function main() {
       `${command} needs ${ARITY[command]} argument(s)`,
       "see --help",
     );
+  if ("url" in flags && !flags.url)
+    return usage("--url requires an HTTP(S) URL");
+  const target = new URL(baseUrl);
+  if (
+    !["https:", "http:"].includes(target.protocol) ||
+    target.username ||
+    target.password
+  )
+    return usage("Use an HTTP(S) app URL without embedded credentials");
+  if ("build" in flags && (command !== "flow" || !flags.build))
+    return usage("flow --build requires a build identifier");
   if (flags["dry-run"])
     return finish({
       ok: true,
@@ -394,11 +454,25 @@ async function main() {
       url: baseUrl,
       text: `would run: ${command} ${args.join(" ")} on ${baseUrl}`,
     });
-  if (command === "doctor") return doctor();
-  if (command === "start") return start();
-  if (command === "flow") return flow(args[0]);
   const session = readSession();
-  if (!(await alive(session))) {
+  const active = await alive(session);
+  if (active) {
+    if (
+      requestedUrl &&
+      new URL(requestedUrl).href !== new URL(session.url).href &&
+      command !== "stop"
+    ) {
+      return usage(
+        `session is on ${session.url}, requested ${requestedUrl}`,
+        "stop it before changing environments",
+      );
+    }
+    baseUrl = session.url;
+  }
+  if (command === "doctor") return doctor();
+  if (command === "start") return start(active);
+  if (command === "flow") return flow(args[0]);
+  if (!active) {
     if (command === "stop")
       return finish({ ok: true, text: "no session running" });
     return usage(

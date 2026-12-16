@@ -9,20 +9,6 @@ export const TOOLCHAIN = {
   vitest: ["5.1.2", "unit tests"],
 };
 
-export const TSCONFIG = `{
-  "extends": "./tsconfig.strict.json",
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM"],
-    "types": [],
-    "noEmit": true
-  },
-  "include": ["src", "e2e"]
-}
-`;
-
 export const CONTRACT = `# invoices
 
 Purpose: a clerk records invoices by number and amount and sees what is stored.
@@ -51,6 +37,14 @@ Owner approval: 2026-12-13 #2
 
 - duplicate number → conflict message, stored amount unchanged
 
+## How to reach
+
+- Open / and enter Invoice number and Amount. Run app-driver flow invoices:save-invoice.
+
+## Gotchas
+
+- Reloading clears this in-memory example.
+
 ## Flags (each: name · owner · removal date)
 
 - none
@@ -67,6 +61,17 @@ describe("invoice book", () => {
     expect(book.save(42, 10)).toBe("saved");
     expect(book.save(42, 20)).toBe("conflict");
     expect(book.amountOf(42)).toBe(10);
+  });
+
+  it.each([0, 1, 10, 100])("preserves original amount %i across retries", (amount) => {
+    for (const id of [0, 1, 42]) {
+      const book = createInvoiceBook();
+      expect(book.save(id, amount)).toBe("saved");
+      for (const retry of [0, 1, 10, 100]) {
+        expect(book.save(id, retry)).toBe("conflict");
+        expect(book.amountOf(id)).toBe(amount);
+      }
+    }
   });
 
   it("still saves a different number", () => {
@@ -166,6 +171,7 @@ export const HTML = `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta name="build-id" content="invoices-v1" />
     <title>Invoices</title>
   </head>
   <body>
@@ -175,25 +181,7 @@ export const HTML = `<!doctype html>
 </html>
 `;
 
-export const PLAYWRIGHT_CONFIG = `import { defineConfig } from "@playwright/test";
-
-const appUrl = process.env.APP_URL;
-
-export default defineConfig({
-  testDir: "e2e",
-  use: { baseURL: appUrl ?? "http://localhost:4173", screenshot: "on" },
-  ...(appUrl
-    ? {}
-    : {
-        webServer: {
-          command: "./node_modules/.bin/vite --port 4173 --strictPort",
-          url: "http://localhost:4173",
-        },
-      }),
-});
-`;
-
-export const SMOKE = `import { expect, test, type Page } from "@playwright/test";
+export const SMOKE = `import { expect, test, type Page } from "../tools/app-driver/smoke";
 
 async function submit(page: Page, number: string, amount: string): Promise<void> {
   await page.getByLabel("Invoice number").fill(number);
@@ -201,31 +189,18 @@ async function submit(page: Page, number: string, amount: string): Promise<void>
   await page.getByRole("button", { name: "Save" }).click();
 }
 
-function consoleErrors(page: Page): string[] {
-  const errors: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-  page.on("pageerror", (error) => errors.push(error.message));
-  return errors;
-}
-
 test("@smoke [invoices:save-invoice] lists the saved amount", async ({ page }) => {
-  const errors = consoleErrors(page);
   await page.goto("/");
   await submit(page, "42", "10");
   await expect(page.getByRole("listitem")).toHaveText(["42: 10"]);
-  expect(errors).toEqual([]);
 });
 
 test("@smoke [invoices:reject-duplicate] keeps the original amount", async ({ page }) => {
-  const errors = consoleErrors(page);
   await page.goto("/");
   await submit(page, "42", "10");
   await submit(page, "42", "20");
   await expect(page.getByRole("status")).toHaveText("Invoice number already exists");
   await expect(page.getByRole("listitem")).toHaveText(["42: 10"]);
-  expect(errors).toEqual([]);
 });
 `;
 

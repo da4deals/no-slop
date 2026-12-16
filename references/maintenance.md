@@ -4,6 +4,8 @@ Load when: running `/no-slop maintain`, or handling an issue labeled `maintenanc
 
 This loop catches what a PR cannot see: a rule added after code merged, a security advisory published after merge, and slow drift.
 
+Reconcile the workflow metrics with actual merged PRs and incidents each week (see `automation.md`). CI prints the last 20 reviewed observations in its job summary.
+
 ## Deterministic scan (CI `.github/workflows/maintenance.yml`, weekly)
 `verify:fast` + `npm audit --audit-level=high` + `check-drift.mjs` on `main`. Findings go into one open issue labeled `maintenance`.
 

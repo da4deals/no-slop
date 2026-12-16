@@ -16,7 +16,7 @@ Example: a duplicate invoice number must be rejected. Start with an existing inv
 | --- | --- |
 | feature | a colocated `<f>.test.ts` (or matching JS/JSX/TSX equivalent) exercising the contract; test model rules directly |
 | behavior spanning modules or persistence | integration test through the real public interface, isolating external services at the platform boundary |
-| each flow in `FEATURE.md` | Playwright test under `e2e/` with `@smoke [feature:flow-id]` in its title |
+| each flow in `FEATURE.md` | Playwright test under `e2e/` using `tools/app-driver/smoke` and one `@smoke [feature:flow-id]` per title |
 | bug fix | a failing test first, then the fix |
 | platform/ wrapper | contract test |
 | tool or lint rule in `tools/` | `*.test.mjs` (node:test) |
@@ -35,7 +35,7 @@ For a large or open domain, include boundaries and generate reproducible inputs.
 - a changed test file has fewer tests
 - `skip`, `only`, `todo`, `xit`, `xdescribe`, `fit`, `fdescribe` or `@pytest.mark.skip`/`xfail` is added
 
-This is a source-level guard, not a test runner. Counts cannot detect every replacement or weakened assertion. Review the diff even when counts match. If an expectation was wrong, cite the requirement and independent evidence under `tests changed`. Do not add filler to keep counts stable.
+The guard checks imported aliases, common chained modifiers, conditional skips, expected failures and Playwright fixmes. Changes to an existing test file also require human review. The TypeScript parser counts literal `it.each([...])` and `test.each([...])` rows. Dynamic tables count as one declaration. Inspect the runner output and review retained guarantees whenever cases move or change. This is a source-level guard, not a test runner. Counts cannot detect every replacement or weakened assertion. Review the diff even when counts match. If an expectation was wrong, cite the requirement and independent evidence under `tests changed`. Do not add filler to keep counts stable.
 
 ## Test retirement
 

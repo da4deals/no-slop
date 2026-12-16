@@ -31,7 +31,7 @@ In `docs/deps.md` use one row per declared name and type. Example only: `| @exam
 | peer | peerDependencies |
 
 - Pin the exact approved version in the intended section. For example, `npm install --save-exact <name>@<version>` for a runtime dependency or add `--save-dev` for development. Review the resulting manifest and lockfile, including indirect changes. Remove retired rows with their declarations. Upgrades get their own PR.
-- Run `node tools/no-slop/check-deps.mjs` and the relevant tests. The offline check matches root manifest declarations to rows and checks scope presence, approval **format** and limit. It cannot authenticate the reference, prove actual usage, inspect copied code, check transitive packages or verify registry safety. Review those separately. Matching edits to both files are not authorization.
+- Run `node tools/no-slop/check-deps.mjs` and the relevant tests. The boundary check rejects undeclared package imports and development-only runtime imports from product source. Test code and type-only imports can use approved development packages. The offline check matches root and npm workspace manifest declarations against separate registers in each package. It supports literal paths and whole-segment wildcards. It matches declarations to rows and checks scope presence, approval **format** and limit. It cannot authenticate the reference, prove actual usage, inspect copied code, check transitive packages or verify registry safety. Review those separately. Matching edits to both files are not authorization.
 - `.npmrc`: `ignore-scripts=true`, `save-exact=true`, `engine-strict=true`. Commit the lockfile; CI runs `npm ci`.
 - Run installed tools with `npm run <script>` or `./node_modules/.bin/<bin>`, not `npx <name>`.
 

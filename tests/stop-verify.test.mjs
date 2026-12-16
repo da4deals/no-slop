@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -62,10 +62,28 @@ test("stop-verify explains a command that fails without output", (context) => {
   assert.match(result.err, /exited 3 without output/);
 });
 
-test("stop-verify caches a green state", (context) => {
+test("stop-verify rechecks the command, staged files and untracked contents", (context) => {
   const dir = project(context);
-  assert.equal(stop(dir, {}, "--command", "node -e \"\"").status, 0);
-  assert.equal(stop(dir, {}, ...red).status, 0);
-  writeFileSync(join(dir, "change.txt"), "x");
+  const check = ["--command", "node check.cjs"];
+  const file = join(dir, "check.cjs");
+  const write = (status) => writeFileSync(file, "process.exit(" + status + ")");
+  for (const staged of [false, true]) {
+    for (const status of [0, 1]) {
+      write(status);
+      if (staged) execFileSync("git", ["add", "check.cjs"], { cwd: dir });
+      assert.equal(stop(dir, {}, ...check).status, status ? 2 : 0);
+    }
+  }
+  write(0);
+  assert.equal(stop(dir, {}, ...check).status, 0);
   assert.equal(stop(dir, {}, ...red).status, 2);
+});
+
+test("an explicit pause avoids running the whole workspace and conflicting readiness claims still verify", (context) => {
+  const dir = project(context);
+  const check = ["--command", 'node -e "require(\'fs\').writeFileSync(\'ran\',\'yes\');process.exit(1)"'];
+  assert.equal(stop(dir, { last_assistant_message: "awaiting decision\nWhich contract?" }, ...check).status, 0);
+  assert.equal(existsSync(join(dir, "ran")), false);
+  assert.equal(stop(dir, { last_assistant_message: "ready for review\nIncomplete test history" }, ...check).status, 2);
+  assert.equal(existsSync(join(dir, "ran")), true);
 });

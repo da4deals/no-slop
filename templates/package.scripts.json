@@ -1,22 +1,24 @@
 {
   "//": "Merge into package.json scripts. gitleaks is installed separately after owner approval. Needs Node 22+.",
   "scripts": {
+    "doctor": "node tools/no-slop/doctor.mjs",
+    "metrics": "node tools/no-slop/metrics.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "format:check": "prettier --check .",
-    "boundaries": "depcruise src --config .dependency-cruiser.cjs",
+    "boundaries": "node tools/no-slop/check-boundaries.mjs",
     "check:deps": "node tools/no-slop/check-deps.mjs",
     "check:tests": "node tools/no-slop/check-tests.mjs",
     "check:feature-map": "node tools/no-slop/check-feature-map.mjs",
     "check:quality": "node tools/no-slop/check-quality.mjs",
     "test:tools": "node --test \"tools/**/*.test.mjs\"",
-    "test": "vitest run --exclude \"tools/**\" --exclude \"e2e/**\" --exclude \"prototypes/**\"",
+    "test": "vitest run --exclude \"dist/**\" --exclude \"build/**\" --exclude \"tools/**\" --exclude \"e2e/**\" --exclude \"prototypes/**\"",
     "dev": "vite",
     "build": "vite build",
     "e2e": "playwright test e2e/ --grep @smoke",
     "security": "npm audit --audit-level=high && gitleaks detect --no-banner",
     "verify:setup": "npm run check:deps && npm run check:tests && npm run check:feature-map && npm run test:tools",
     "verify:fast": "npm run typecheck && npm run lint && npm run boundaries && npm run check:deps && npm run check:tests && npm run check:quality && npm run test:tools && npm run check:feature-map -- --run unit",
-    "verify": "npm run verify:fast && npm run format:check && npm run build && npm run check:feature-map -- --run smoke && npm run security"
+    "verify": "npm run verify:fast && npm run format:check && npm run build && npm run check:feature-map -- --run smoke --built && npm run security"
   }
 }
